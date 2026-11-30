@@ -33,10 +33,11 @@ func NewHashMap() *HashMap {
 	}
 }
 
-// NewHashMapWithCapacity return a HashMap instance with given size and capacity
+// NewHashMapWithCapacity return an empty HashMap instance with given capacity.
+// The size argument is not used: the map always starts with no entries,
+// so Size, Keys and Values only count what is put into it.
 func NewHashMapWithCapacity(size, capacity uint64) *HashMap {
 	return &HashMap{
-		size:     size,
 		capacity: capacity,
 		table:    make([]*mapNode, capacity),
 	}

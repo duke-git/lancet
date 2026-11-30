@@ -126,3 +126,23 @@ func TestHashMap_FilterByValue(t *testing.T) {
 
 	assert.Equal(uint64(2), filteredHM.Size())
 }
+
+func TestHashMap_NewWithCapacityStartsEmpty(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestHashMap_NewWithCapacityStartsEmpty")
+
+	hm := NewHashMapWithCapacity(100, 1000)
+	assert.Equal(uint64(0), hm.Size())
+	assert.Equal(0, len(hm.Keys()))
+	assert.Equal(0, len(hm.Values()))
+
+	hm.Put("a", 1)
+	assert.Equal(uint64(1), hm.Size())
+	assert.Equal([]any{"a"}, hm.Keys())
+	assert.Equal([]any{1}, hm.Values())
+
+	hm.Delete("a")
+	assert.Equal(uint64(0), hm.Size())
+	assert.Equal(0, len(hm.Keys()))
+}
