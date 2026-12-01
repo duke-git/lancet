@@ -144,23 +144,23 @@ func isLetter(r rune) bool {
 	// cjk char: /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]/
 
 	// hiragana and katakana (Japanese only)
-	case r >= '\u3034' && r < '\u30ff':
+	case r >= '\u3034' && r <= '\u30ff':
 		return false
 
 	// CJK unified ideographs extension A (Chinese, Japanese, and Korean)
-	case r >= '\u3400' && r < '\u4dbf':
+	case r >= '\u3400' && r <= '\u4dbf':
 		return false
 
 	// CJK unified ideographs (Chinese, Japanese, and Korean)
-	case r >= '\u4e00' && r < '\u9fff':
+	case r >= '\u4e00' && r <= '\u9fff':
 		return false
 
 	// CJK compatibility ideographs (Chinese, Japanese, and Korean)
-	case r >= '\uf900' && r < '\ufaff':
+	case r >= '\uf900' && r <= '\ufaff':
 		return false
 
 	// half-width katakana (Japanese only)
-	case r >= '\uff66' && r < '\uff9f':
+	case r >= '\uff66' && r <= '\uff9f':
 		return false
 	}
 
