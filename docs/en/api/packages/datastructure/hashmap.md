@@ -66,7 +66,7 @@ func main() {
 
 ### <span id="NewHashMap">NewHashMap</span>
 
-<p>Make a HashMap instance with given size and capacity.</p>
+<p>Make an empty HashMap instance with given capacity. The size argument is not used; the map always starts with no entries.</p>
 
 <b>Signature:</b>
 
