@@ -1175,3 +1175,28 @@ func TestFindAllOccurrences(t *testing.T) {
 		assert.Equal(tt.expected, FindAllOccurrences(tt.input, tt.substr))
 	}
 }
+
+func TestWordCountCJKBoundary(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestWordCountCJKBoundary")
+
+	// Characters at the upper edge of each CJK block that isLetter documents as
+	// non-word (e.g. U+9FFF is the last code point of CJK Unified Ideographs
+	// U+4E00-U+9FFF). They must behave like any other CJK character and split words.
+	boundaries := []rune{
+		'鿿', // CJK Unified Ideographs (last)
+		'ヿ', // Katakana (last)
+		'䶿', // CJK Unified Ideographs Extension A (last)
+		'ﾟ', // Halfwidth Katakana (last)
+	}
+
+	for _, r := range boundaries {
+		s := "a" + string(r) + "b"
+		assert.Equal(2, WordCount(s))
+		assert.Equal([]string{"a", "b"}, SplitWords(s))
+	}
+
+	// A boundary code point must be classified the same as its in-range neighbor.
+	assert.Equal(WordCount("a鿾b"), WordCount("a鿿b"))
+}
