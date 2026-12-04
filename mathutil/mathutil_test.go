@@ -143,6 +143,15 @@ func TestFloorToFloat(t *testing.T) {
 	assert.Equal(3.141, FloorToFloat(3.14159, 3))
 	assert.Equal(5.0, FloorToFloat(5, 4))
 	assert.Equal(2.0, FloorToFloat(9/4, 2))
+
+	// values whose binary form is just below the decimal
+	assert.Equal(4.35, FloorToFloat(4.35, 2))
+	assert.Equal(1.1, FloorToFloat(1.1, 1))
+	assert.Equal(-0.07, FloorToFloat(-0.07, 2))
+	assert.Equal(-3.15, FloorToFloat(-3.14159, 2))
+	assert.Equal(float64(140), FloorToFloat(149, -1))
+	assert.Equal(float64(-150), FloorToFloat(-149, -1))
+	assert.Equal(0.29, FloorToFloat(float32(0.29), 2))
 }
 
 func TestFloorToString(t *testing.T) {
@@ -153,6 +162,8 @@ func TestFloorToString(t *testing.T) {
 	assert.Equal("3.14", FloorToString(3.14159, 2))
 	assert.Equal("3.141", FloorToString(3.14159, 3))
 	assert.Equal("5.0000", FloorToString(5, 4))
+	assert.Equal("4.35", FloorToString(4.35, 2))
+	assert.Equal("8.20", FloorToString(8.2, 2))
 }
 
 func TestCeilToFloat(t *testing.T) {
@@ -165,6 +176,15 @@ func TestCeilToFloat(t *testing.T) {
 	assert.Equal(5.0, CeilToFloat(5, 4))
 	assert.Equal(2.25, CeilToFloat(float32(9)/float32(4), 2))
 	assert.Equal(0.15, CeilToFloat(float64(1)/float64(7), 2))
+
+	// values whose binary form is just above the decimal
+	assert.Equal(0.07, CeilToFloat(0.07, 2))
+	assert.Equal(1.15, CeilToFloat(1.15, 2))
+	assert.Equal(-4.35, CeilToFloat(-4.35, 2))
+	assert.Equal(-3.14, CeilToFloat(-3.14159, 2))
+	assert.Equal(float64(150), CeilToFloat(149, -1))
+	assert.Equal(float64(-140), CeilToFloat(-149, -1))
+	assert.Equal(0.57, CeilToFloat(float32(0.57), 2))
 }
 
 func TestCeilToString(t *testing.T) {
@@ -177,6 +197,8 @@ func TestCeilToString(t *testing.T) {
 	assert.Equal("5.0000", CeilToString(5, 4))
 	assert.Equal("2.25", CeilToString(float32(9)/float32(4), 2))
 	assert.Equal("0.15", CeilToString(float64(1)/float64(7), 2))
+	assert.Equal("0.07", CeilToString(0.07, 2))
+	assert.Equal("1.15", CeilToString(1.15, 2))
 }
 
 func TestAverage(t *testing.T) {
