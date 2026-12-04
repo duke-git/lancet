@@ -198,7 +198,7 @@ func TestCeilToString(t *testing.T) {
 	assert.Equal("2.25", CeilToString(float32(9)/float32(4), 2))
 	assert.Equal("0.15", CeilToString(float64(1)/float64(7), 2))
 	assert.Equal("0.07", CeilToString(0.07, 2))
-	assert.Equal("1.15", CeilToString(1.15, 2))
+	assert.Equal("1.10", CeilToString(1.1, 2))
 }
 
 func TestAverage(t *testing.T) {
