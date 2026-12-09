@@ -1,6 +1,8 @@
 package structs
 
 import (
+	"encoding"
+	"encoding/json"
 	"reflect"
 
 	"github.com/duke-git/lancet/v2/pointer"
@@ -92,6 +94,20 @@ func (f *Field) IsTargetType(targetType reflect.Kind) bool {
 	return f.rvalue.Kind() == targetType
 }
 
+var (
+	jsonMarshalerType = reflect.TypeOf((*json.Marshaler)(nil)).Elem()
+	textMarshalerType = reflect.TypeOf((*encoding.TextMarshaler)(nil)).Elem()
+)
+
+// isMarshalerType reports whether a struct type, or a pointer to it,
+// implements json.Marshaler or encoding.TextMarshaler.
+func isMarshalerType(t reflect.Type) bool {
+	return t.Implements(jsonMarshalerType) ||
+		t.Implements(textMarshalerType) ||
+		reflect.PointerTo(t).Implements(jsonMarshalerType) ||
+		reflect.PointerTo(t).Implements(textMarshalerType)
+}
+
 // mapValue covert field value to map
 func (f *Field) mapValue(value any) any {
 	val := pointer.ExtractPointer(value)
@@ -100,6 +116,13 @@ func (f *Field) mapValue(value any) any {
 
 	switch v.Kind() {
 	case reflect.Struct:
+		// keep custom types that marshal themselves (e.g. decimal.Decimal,
+		// time.Time) as-is; converting them to a nested map would drop
+		// their unexported state and lose the value entirely
+		if isMarshalerType(v.Type()) {
+			ret = v.Interface()
+			break
+		}
 		s := New(val)
 		s.TagName = f.TagName
 		m, _ := s.ToMap()
