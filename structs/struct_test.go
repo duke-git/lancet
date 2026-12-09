@@ -1,6 +1,8 @@
 package structs
 
 import (
+	"encoding/json"
+	"math/big"
 	"reflect"
 	"strconv"
 	"testing"
@@ -279,4 +281,36 @@ func TestToMap_NestedPlainStructStillConverts(t *testing.T) {
 	m, err := ToMap(Outer{Inner: Inner{Name: "x"}})
 	assert.IsNil(err)
 	assert.Equal(map[string]any{"inner": map[string]any{"name": "x"}}, m)
+}
+
+// ptrMarshaler marshals through a pointer receiver only, like math/big.Int.
+type ptrMarshaler struct {
+	value int64
+}
+
+func (p *ptrMarshaler) MarshalJSON() ([]byte, error) {
+	return []byte(strconv.FormatInt(p.value, 10)), nil
+}
+
+func TestToMap_PointerReceiverMarshalerKeepsPointer(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestToMap_PointerReceiverMarshalerKeepsPointer")
+
+	type Ledger struct {
+		Amount  *big.Int      `json:"amount"`
+		Balance *ptrMarshaler `json:"balance"`
+	}
+
+	l := Ledger{Amount: big.NewInt(123), Balance: &ptrMarshaler{value: 7}}
+
+	m, err := ToMap(l)
+	assert.IsNil(err)
+
+	want, err := json.Marshal(l)
+	assert.IsNil(err)
+	got, err := json.Marshal(m)
+	assert.IsNil(err)
+	assert.Equal(string(want), string(got))
+	assert.Equal(`{"amount":123,"balance":7}`, string(got))
 }
