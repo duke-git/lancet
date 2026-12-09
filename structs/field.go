@@ -121,6 +121,12 @@ func (f *Field) mapValue(value any) any {
 		// their unexported state and lose the value entirely
 		if isMarshalerType(v.Type()) {
 			ret = v.Interface()
+			// only *T has the method (math/big.Int): keep the pointer, or
+			// json.Marshal gets a copy without it and writes {}
+			if !v.Type().Implements(jsonMarshalerType) && !v.Type().Implements(textMarshalerType) &&
+				reflect.ValueOf(value).Kind() == reflect.Pointer {
+				ret = value
+			}
 			break
 		}
 		s := New(val)
