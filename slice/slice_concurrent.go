@@ -77,6 +77,7 @@ func MapConcurrent[T any, U any](slice []T, iteratee func(index int, item T) U, 
 }
 
 // ReduceConcurrent reduces the slice to a single value by applying the reducer function to each item in the slice concurrently.
+// The slice is reduced in chunks that are then combined in order, so the reducer should be associative.
 // Play: https://go.dev/play/p/Tjwe6OtaG07
 func ReduceConcurrent[T any](slice []T, initial T, reducer func(index int, item T, agg T) T, numThreads int) T {
 	if numThreads <= 0 {
@@ -89,6 +90,7 @@ func ReduceConcurrent[T any](slice []T, initial T, reducer func(index int, item 
 	sliceLen := len(slice)
 	chunkSize := (sliceLen + numThreads - 1) / numThreads
 	results := make([]T, numThreads)
+	chunks := 0
 
 	for i := 0; i < numThreads; i++ {
 		start := i * chunkSize
@@ -96,12 +98,17 @@ func ReduceConcurrent[T any](slice []T, initial T, reducer func(index int, item 
 		if end > sliceLen {
 			end = sliceLen
 		}
+		if start >= end {
+			break
+		}
+		chunks++
 
 		wg.Add(1)
 		go func(i, start, end int) {
 			defer wg.Done()
-			tempResult := initial
-			for j := start; j < end; j++ {
+			// Reduce the chunk on its own; initial is applied once below.
+			tempResult := slice[start]
+			for j := start + 1; j < end; j++ {
 				tempResult = reducer(j, slice[j], tempResult)
 			}
 			mu.Lock()
@@ -113,8 +120,8 @@ func ReduceConcurrent[T any](slice []T, initial T, reducer func(index int, item 
 	wg.Wait()
 
 	result := initial
-	for i, r := range results {
-		result = reducer(i, result, r)
+	for i, r := range results[:chunks] {
+		result = reducer(i, r, result)
 	}
 
 	return result

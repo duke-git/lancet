@@ -734,6 +734,29 @@ func TestReduceConcurrent(t *testing.T) {
 		}, -1)
 		assert.Equal(55, result)
 	})
+
+	t.Run("keeps chunk order", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestReduceConcurrent")
+
+		words := []string{"a", "b", "c", "d", "e", "f"}
+		result := ReduceConcurrent(words, "", func(_ int, item, agg string) string {
+			return agg + item
+		}, 3)
+		assert.Equal("abcdef", result)
+	})
+
+	t.Run("uses initial once", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestReduceConcurrent")
+
+		nums := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
+		sum := func(_ int, item, agg int) int {
+			return agg + item
+		}
+		assert.Equal(65, ReduceConcurrent(nums, 10, sum, 1))
+		assert.Equal(65, ReduceConcurrent(nums, 10, sum, 4))
+		assert.Equal(65, ReduceConcurrent(nums, 10, sum, 20))
+		assert.Equal(10, ReduceConcurrent([]int{}, 10, sum, 4))
+	})
 }
 
 func TestReduceBy(t *testing.T) {
