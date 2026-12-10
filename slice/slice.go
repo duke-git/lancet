@@ -10,19 +10,10 @@ import (
 	"reflect"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/duke-git/lancet/v2/random"
 	"golang.org/x/exp/constraints"
-)
-
-// Create a static variable to store the hash table.
-// This variable has the same lifetime as the entire program and can be shared by functions that are called more than once.
-var (
-	memoryHashMap     = make(map[string]map[any]int)
-	memoryHashCounter = make(map[string]int)
-	muForMemoryHash   sync.RWMutex
 )
 
 // Contain check if the target value is in the slice or not.
@@ -1293,66 +1284,12 @@ func Without[T comparable](slice []T, items ...T) []T {
 // IndexOf returns the index at which the first occurrence of an item is found in a slice or return -1 if the item cannot be found.
 // Play: https://go.dev/play/p/MRN1f0FpABb
 func IndexOf[T comparable](arr []T, val T) int {
-	limit := 10
-	// gets the hash value of the array as the key of the hash table.
-	key := fmt.Sprintf("%p", arr)
-
-	muForMemoryHash.RLock()
-	// determines whether the hash table is empty. If so, the hash table is created.
-	if memoryHashMap[key] == nil {
-
-		muForMemoryHash.RUnlock()
-		muForMemoryHash.Lock()
-
-		if memoryHashMap[key] == nil {
-			memoryHashMap[key] = make(map[any]int)
-			// iterate through the array, adding the value and index of each element to the hash table.
-			for i := len(arr) - 1; i >= 0; i-- {
-				memoryHashMap[key][arr[i]] = i
-			}
+	for i, v := range arr {
+		if v == val {
+			return i
 		}
-
-		muForMemoryHash.Unlock()
-	} else {
-		muForMemoryHash.RUnlock()
 	}
 
-	muForMemoryHash.Lock()
-	// update the hash table counter.
-	memoryHashCounter[key]++
-	muForMemoryHash.Unlock()
-
-	// use the hash table to find the specified value. If found, the index is returned.
-	muForMemoryHash.RLock()
-	index, ok := memoryHashMap[key][val]
-	muForMemoryHash.RUnlock()
-
-	if ok {
-		muForMemoryHash.RLock()
-		// calculate the memory usage of the hash table.
-		size := len(memoryHashMap)
-		muForMemoryHash.RUnlock()
-
-		// If the memory usage of the hash table exceeds the memory limit, the hash table with the lowest counter is cleared.
-		if size > limit {
-			muForMemoryHash.Lock()
-			var minKey string
-			var minVal int
-			for k, v := range memoryHashCounter {
-				if k == key {
-					continue
-				}
-				if minVal == 0 || v < minVal {
-					minKey = k
-					minVal = v
-				}
-			}
-			delete(memoryHashMap, minKey)
-			delete(memoryHashCounter, minKey)
-			muForMemoryHash.Unlock()
-		}
-		return index
-	}
 	return -1
 }
 

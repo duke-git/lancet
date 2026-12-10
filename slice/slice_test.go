@@ -1405,39 +1405,21 @@ func TestIndexOf(t *testing.T) {
 	assert := internal.NewAssert(t, "TestIndexOf")
 
 	arr := []string{"a", "a", "b", "c"}
-	key := fmt.Sprintf("%p", arr)
 	assert.Equal(0, IndexOf(arr, "a"))
 	assert.Equal(-1, IndexOf(arr, "d"))
-	assert.Equal(2, memoryHashCounter[key])
 
 	arr1 := []int{1, 2, 3, 4, 5}
-	key1 := fmt.Sprintf("%p", arr1)
 	assert.Equal(3, IndexOf(arr1, 4))
 	assert.Equal(-1, IndexOf(arr1, 6))
-	assert.Equal(2, memoryHashCounter[key1])
 
 	arr2 := []float64{1.1, 2.2, 3.3, 4.4, 5.5}
-	key2 := fmt.Sprintf("%p", arr2)
 	assert.Equal(2, IndexOf(arr2, 3.3))
 	assert.Equal(3, IndexOf(arr2, 4.4))
 	assert.Equal(-1, IndexOf(arr2, 6.6))
-	assert.Equal(3, memoryHashCounter[key2])
-
-	for i := 0; i < 6; i++ {
-		a := []string{"a", "b", "c"}
-		IndexOf(a, "a")
-		IndexOf(a, "b")
-	}
-	minArr := []string{"c", "b", "a"}
-	minKey := fmt.Sprintf("%p", minArr)
-	assert.Equal(0, IndexOf(minArr, "c"))
 
 	arr3 := []string{"q", "w", "e"}
-	key3 := fmt.Sprintf("%p", arr3)
 	assert.Equal(1, IndexOf(arr3, "w"))
 	assert.Equal(-1, IndexOf(arr3, "r"))
-	assert.Equal(2, memoryHashCounter[key3])
-	assert.Equal(0, memoryHashCounter[minKey])
 
 	arr4 := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
 
@@ -1453,6 +1435,38 @@ func TestIndexOf(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
+}
+
+func TestIndexOfAfterSliceChanges(t *testing.T) {
+	t.Parallel()
+
+	t.Run("shorter sub-slice", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestIndexOfAfterSliceChanges")
+
+		nums := []int{1, 2, 3}
+		assert.Equal(2, IndexOf(nums, 3))
+		assert.Equal(-1, IndexOf(nums[:2], 3))
+	})
+
+	t.Run("element changed", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestIndexOfAfterSliceChanges")
+
+		nums := []int{1, 2, 3}
+		assert.Equal(0, IndexOf(nums, 1))
+		nums[0] = 9
+		assert.Equal(0, IndexOf(nums, 9))
+		assert.Equal(-1, IndexOf(nums, 1))
+	})
+
+	t.Run("element appended", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestIndexOfAfterSliceChanges")
+
+		strs := make([]string, 0, 4)
+		strs = append(strs, "a", "b")
+		assert.Equal(1, IndexOf(strs, "b"))
+		strs = append(strs, "c")
+		assert.Equal(2, IndexOf(strs, "c"))
+	})
 }
 
 func BenchmarkIndexOfDifferentSizes(b *testing.B) {
