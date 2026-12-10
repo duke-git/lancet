@@ -8,6 +8,7 @@ fileutil/*.link
 fileutil/unzip/*
 fileutil/tempdir/*
 slice/testdata/*
+mathutil/testdata/*
 # cryptor/*.pem
 test
 docs/node_modules
