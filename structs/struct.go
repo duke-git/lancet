@@ -60,7 +60,10 @@ func New(value any, tagName ...string) *Struct {
 //	 	// custom map key
 //	 	Name string `json:"myName"`
 //
-// ToMap convert the exported fields of a struct to map.
+// ToMap convert the exported fields of a struct to map. Nested struct values
+// whose type implements json.Marshaler or encoding.TextMarshaler (e.g.
+// decimal.Decimal, time.Time) are kept as-is instead of being converted to a
+// nested map.
 // Play: https://go.dev/play/p/qQbLySBgerZ
 func (s *Struct) ToMap() (map[string]any, error) {
 	if !s.IsStruct() {
