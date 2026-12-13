@@ -247,3 +247,32 @@ func TestOrderedMap_UnmarshalJSON(t *testing.T) {
 	assert.Equal(true, om.Contains("b"))
 	assert.Equal(true, om.Contains("c"))
 }
+
+func TestOrderedMap_MarshalJSON_KeyOrder(t *testing.T) {
+	assert := internal.NewAssert(t, "TestOrderedMap_MarshalJSON_KeyOrder")
+
+	om := NewOrderedMap[string, int]()
+	om.Set("b", 2)
+	om.Set("c", 3)
+	om.Set("a", 1)
+
+	jsonBytes, err := om.MarshalJSON()
+	assert.IsNil(err)
+	assert.Equal(`{"b":2,"c":3,"a":1}`, string(jsonBytes))
+}
+
+func TestOrderedMap_UnmarshalJSON_KeyOrder(t *testing.T) {
+	assert := internal.NewAssert(t, "TestOrderedMap_UnmarshalJSON_KeyOrder")
+
+	jsonStr := `{"j":10,"i":9,"h":8,"g":7,"f":6,"e":5,"d":4,"c":3,"b":2,"a":1}`
+
+	om := NewOrderedMap[string, int]()
+	err := om.UnmarshalJSON([]byte(jsonStr))
+	assert.IsNil(err)
+	assert.Equal([]string{"j", "i", "h", "g", "f", "e", "d", "c", "b", "a"}, om.Keys())
+	assert.Equal([]int{10, 9, 8, 7, 6, 5, 4, 3, 2, 1}, om.Values())
+
+	jsonBytes, err := om.MarshalJSON()
+	assert.IsNil(err)
+	assert.Equal(jsonStr, string(jsonBytes))
+}

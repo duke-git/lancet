@@ -1,6 +1,7 @@
 package maputil
 
 import (
+	"bytes"
 	"container/list"
 	"encoding/json"
 	"fmt"
@@ -320,17 +321,35 @@ func (om *OrderedMap[K, V]) MarshalJSON() ([]byte, error) {
 	om.mu.RLock()
 	defer om.mu.RUnlock()
 
-	tempMap := make(map[string]V)
+	// Write the object by hand: json.Marshal on a Go map sorts the keys.
+	var buf bytes.Buffer
+	buf.WriteByte('{')
 	for e := om.order.Front(); e != nil; e = e.Next() {
 		key := e.Value.(K)
 		keyStr, err := keyToString(key)
 		if err != nil {
 			return nil, err
 		}
-		tempMap[keyStr] = om.data[key]
-	}
 
-	return json.Marshal(tempMap)
+		keyBytes, err := json.Marshal(keyStr)
+		if err != nil {
+			return nil, err
+		}
+		valueBytes, err := json.Marshal(om.data[key])
+		if err != nil {
+			return nil, err
+		}
+
+		if e != om.order.Front() {
+			buf.WriteByte(',')
+		}
+		buf.Write(keyBytes)
+		buf.WriteByte(':')
+		buf.Write(valueBytes)
+	}
+	buf.WriteByte('}')
+
+	return buf.Bytes(), nil
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.
@@ -344,21 +363,63 @@ func (om *OrderedMap[K, V]) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
+	// tempMap has no order, so take the key order from the input.
+	keys, err := jsonObjectKeys(data)
+	if err != nil {
+		return err
+	}
+
 	om.data = make(map[K]V)
 	om.order.Init()
 	om.index = make(map[K]*list.Element)
 
-	for keyStr, value := range tempMap {
+	for _, keyStr := range keys {
 		key, err := stringToKey[K](keyStr)
 		if err != nil {
 			return err
 		}
-		om.data[key] = value
-		elem := om.order.PushBack(key)
-		om.index[key] = elem
+		om.data[key] = tempMap[keyStr]
+		if _, ok := om.index[key]; !ok {
+			elem := om.order.PushBack(key)
+			om.index[key] = elem
+		}
 	}
 
 	return nil
+}
+
+// jsonObjectKeys returns the keys of the JSON object in data in the order
+// they appear. data must be valid JSON; null gives no keys.
+func jsonObjectKeys(data []byte) ([]string, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+
+	token, err := dec.Token()
+	if err != nil {
+		return nil, err
+	}
+	if delim, ok := token.(json.Delim); !ok || delim != '{' {
+		return nil, nil
+	}
+
+	var keys []string
+	for dec.More() {
+		token, err := dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		key, ok := token.(string)
+		if !ok {
+			return nil, fmt.Errorf("unexpected JSON object key: %v", token)
+		}
+		keys = append(keys, key)
+
+		var value json.RawMessage
+		if err := dec.Decode(&value); err != nil {
+			return nil, err
+		}
+	}
+
+	return keys, nil
 }
 
 func keyToString[K any](key K) (string, error) {
