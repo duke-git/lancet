@@ -59,6 +59,7 @@ var (
 	}
 
 	binaryByteMap = map[string]uint64{
+		"b":   unitBiB,
 		"bi":  unitBiB,
 		"kib": unitKiB,
 		"mib": unitMiB,
