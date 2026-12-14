@@ -89,6 +89,9 @@ func TestParseBinaryBytes(t *testing.T) {
 
 	cases := map[string]uint64{
 		"12":       uint64(12),
+		"12b":      uint64(12),
+		"12B":      uint64(12),
+		"12 B":     uint64(12),
 		"12 ki":    uint64(12288),
 		"12 kib":   uint64(12288),
 		"12kib":    uint64(12288),
@@ -111,4 +114,11 @@ func TestParseBinaryBytes(t *testing.T) {
 
 	_, err := ParseDecimalBytes("12 AB")
 	assert.IsNotNil(err)
+
+	// BinaryBytes writes sizes below 1KiB with the "B" unit
+	for _, size := range []uint64{0, 1, 512, 1023} {
+		result, err := ParseBinaryBytes(BinaryBytes(float64(size)))
+		assert.Equal(size, result)
+		assert.IsNil(err)
+	}
 }
