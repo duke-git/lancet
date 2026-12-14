@@ -6,6 +6,7 @@ package mathutil
 
 import (
 	"math"
+	"math/big"
 	"reflect"
 	"strconv"
 	"strings"
@@ -118,34 +119,65 @@ func TruncRound[T constraints.Float | constraints.Integer](x T, n int) T {
 // FloorToFloat round down to n decimal places.
 // Play: https://go.dev/play/p/vbCBrQHZEED
 func FloorToFloat[T constraints.Float | constraints.Integer](x T, n int) float64 {
-	tmp := math.Pow(10.0, float64(n))
-	r := math.Floor(float64(x) * tmp)
-	return r / tmp
+	return decimalFloorCeil(x, n, false)
 }
 
 // FloorToString round down to n decimal places.
 // Play: https://go.dev/play/p/Qk9KPd2IdDb
 func FloorToString[T constraints.Float | constraints.Integer](x T, n int) string {
-	tmp := math.Pow(10.0, float64(n))
-	r := math.Floor(float64(x) * tmp)
-	result := strconv.FormatFloat(r/tmp, 'f', n, 64)
-	return result
+	return strconv.FormatFloat(decimalFloorCeil(x, n, false), 'f', n, 64)
 }
 
 // CeilToFloat round up to n decimal places.
 // Play: https://go.dev/play/p/8hOeSADZPCo
 func CeilToFloat[T constraints.Float | constraints.Integer](x T, n int) float64 {
-	tmp := math.Pow(10.0, float64(n))
-	r := math.Ceil(float64(x) * tmp)
-	return r / tmp
+	return decimalFloorCeil(x, n, true)
 }
 
 // CeilToString round up to n decimal places.
 // Play: https://go.dev/play/p/wy5bYEyUKKG
 func CeilToString[T constraints.Float | constraints.Integer](x T, n int) string {
-	tmp := math.Pow(10.0, float64(n))
-	r := math.Ceil(float64(x) * tmp)
-	result := strconv.FormatFloat(r/tmp, 'f', n, 64)
+	return strconv.FormatFloat(decimalFloorCeil(x, n, true), 'f', n, 64)
+}
+
+// decimalFloorCeil rounds x down (or up when ceil is true) to n decimal places.
+// It works on the shortest decimal form of x, so values such as 4.35 (stored as
+// 4.3499999...) or 0.07 (stored as 0.0700000...1) are not moved by one unit.
+func decimalFloorCeil[T constraints.Float | constraints.Integer](x T, n int, ceil bool) float64 {
+	f := float64(x)
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return f
+	}
+
+	bitSize := 64
+	if reflect.TypeOf(x).Kind() == reflect.Float32 {
+		bitSize = 32
+	}
+	r, ok := new(big.Rat).SetString(strconv.FormatFloat(f, 'f', -1, bitSize))
+	if !ok {
+		return f
+	}
+
+	scale := new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(Abs(n))), nil))
+	if n >= 0 {
+		r.Mul(r, scale)
+	} else {
+		r.Quo(r, scale)
+	}
+
+	// big.Int.Div uses Euclidean division, which floors for a positive divisor.
+	q := new(big.Int).Div(r.Num(), r.Denom())
+	if ceil && !r.IsInt() {
+		q.Add(q, big.NewInt(1))
+	}
+
+	r.SetInt(q)
+	if n >= 0 {
+		r.Quo(r, scale)
+	} else {
+		r.Mul(r, scale)
+	}
+	result, _ := r.Float64()
 	return result
 }
 
