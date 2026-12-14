@@ -1,6 +1,7 @@
 package formatter
 
 import (
+	"math"
 	"testing"
 
 	"github.com/duke-git/lancet/v2/internal"
@@ -120,5 +121,34 @@ func TestParseBinaryBytes(t *testing.T) {
 		result, err := ParseBinaryBytes(BinaryBytes(float64(size)))
 		assert.Equal(size, result)
 		assert.IsNil(err)
+	}
+}
+
+func TestParseBytesPrecision(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		parse   func(string) (uint64, error)
+		input   string
+		want    uint64
+		wantErr bool
+	}{
+		{ParseDecimalBytes, "1.001 KB", 1001, false},
+		{ParseBinaryBytes, ".5 KiB", 512, false},
+		{ParseDecimalBytes, "1.2.3 KB", 0, true},
+		{ParseDecimalBytes, "9,007,199,254,740,993 B", 9007199254740993, false},
+		{ParseBinaryBytes, "0.1 EiB", 115292150460684697, false},
+		{ParseBinaryBytes, "0.9999999999999999999 KiB", 1023, false},
+		{ParseBinaryBytes, "18446744073709551614 B", math.MaxUint64 - 1, false},
+		{ParseDecimalBytes, "18446744073709551615", math.MaxUint64, false},
+		{ParseDecimalBytes, "18.4467440737095516159 EB", math.MaxUint64, false},
+		{ParseDecimalBytes, "18446744073709551616", 0, true},
+		{ParseDecimalBytes, "18.446744073709551616 EB", 0, true},
+		{ParseBinaryBytes, "16 EiB", 0, true},
+	} {
+		got, err := tc.parse(tc.input)
+		if got != tc.want || (err != nil) != tc.wantErr {
+			t.Errorf("%q: got %d, %v; want %d, error %v", tc.input, got, err, tc.want, tc.wantErr)
+		}
 	}
 }

@@ -193,30 +193,37 @@ func parseBytes(s string, kind string) (uint64, error) {
 		num = strings.Replace(num, ",", "", -1)
 	}
 
-	f, err := strconv.ParseFloat(num, 64)
-	if err != nil {
-		return 0, err
+	whole, fraction, hasDot := strings.Cut(num, ".")
+	if hasDot && whole == "" {
+		whole = "0"
+	}
+	n, err := strconv.ParseUint(whole, 10, 64)
+	// Keep ParseFloat's syntax and range errors without parsing valid integers twice.
+	if hasDot || err != nil {
+		if _, parseErr := strconv.ParseFloat(num, 64); parseErr != nil {
+			return 0, parseErr
+		}
 	}
 
-	extra := strings.ToLower(strings.TrimSpace(s[lastDigit:]))
-
+	units := binaryByteMap
 	if kind == "decimal" {
-		if m, ok := decimalByteMap[extra]; ok {
-			f *= float64(m)
-			if f >= math.MaxUint64 {
-				return 0, fmt.Errorf("too large: %v", s)
-			}
-			return uint64(f), nil
-		}
-	} else {
-		if m, ok := binaryByteMap[extra]; ok {
-			f *= float64(m)
-			if f >= math.MaxUint64 {
-				return 0, fmt.Errorf("too large: %v", s)
-			}
-			return uint64(f), nil
-		}
+		units = decimalByteMap
+	}
+	extra := strings.ToLower(strings.TrimSpace(s[lastDigit:]))
+	unit, ok := units[extra]
+	if !ok {
+		return 0, fmt.Errorf("unhandled size name: %v", extra)
 	}
 
-	return 0, fmt.Errorf("unhandled size name: %v", extra)
+	var carry uint64
+	// Scale fractional digits from right to left, keeping only whole bytes.
+	// carry < unit <= 1 EiB, so each intermediate value is below 10 * 2^60.
+	for i := len(fraction) - 1; i >= 0; i-- {
+		carry = (uint64(fraction[i]-'0')*unit + carry) / 10
+	}
+
+	if err != nil || n > (math.MaxUint64-carry)/unit {
+		return 0, fmt.Errorf("too large: %v", s)
+	}
+	return n*unit + carry, nil
 }
