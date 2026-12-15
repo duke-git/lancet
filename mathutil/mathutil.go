@@ -94,13 +94,19 @@ func RoundToFloat[T constraints.Float | constraints.Integer](x T, n int) float64
 // TruncRound round off n decimal places.
 // Play: https://go.dev/play/p/aumarSHIGzP
 func TruncRound[T constraints.Float | constraints.Integer](x T, n int) T {
+	var bitSize int
+	switch reflect.TypeOf(x).Kind() {
+	case reflect.Float32:
+		bitSize = 32
+	case reflect.Float64:
+		bitSize = 64
+	default:
+		return x
+	}
+
 	// Use the shortest decimal form of x. Formatting with n+1 decimal places
 	// rounds that last digit, and the carry can change the kept digits
 	// (0.129999 -> "0.130" -> 0.13).
-	bitSize := 64
-	if reflect.TypeOf(x).Kind() == reflect.Float32 {
-		bitSize = 32
-	}
 	floatStr := strconv.FormatFloat(float64(x), 'f', -1, bitSize)
 	if n < 0 {
 		n = 0
