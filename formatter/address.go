@@ -98,6 +98,20 @@ func ParseCNAddress(str string, withUser bool) *AddressInfo {
 	return result
 }
 
+// Patterns used by ParsePersonInfo, compiled once instead of on every call.
+var (
+	labeledNameMatcher   = regexp.MustCompile(`(?:姓名|收货人|收件人)[：:]\s*([^\s\d\n]+)`)
+	labeledPhoneMatcher  = regexp.MustCompile(`(?:电话|手机号码|手机|联系电话)[：:]\s*([\d\-]+)`)
+	labeledRegionMatcher = regexp.MustCompile(`所在地区[：:]\s*([^\n]+)`)
+	labeledAddrMatcher   = regexp.MustCompile(`(?:详细地址|收货地址|地址)[：:]\s*([^\n]+)`)
+	compactPersonMatcher = regexp.MustCompile(`^([\x{4e00}-\x{9fa5}]{2,4})(\d{7,12})(.*)$`)
+	spaceRunMatcher      = regexp.MustCompile(`\s{1,}`)
+	landlineMatcher      = regexp.MustCompile(`(\d{3,4})-(\d{6,8})`)
+	idCardMatcher        = regexp.MustCompile(`\d{18}|\d{17}[Xx]`)
+	mobileMatcher        = regexp.MustCompile(`\d{7,12}`)
+	postcodeMatcher      = regexp.MustCompile(`\d{6}`)
+)
+
 // ParsePersonInfo extracts user information (name, phone, ID card, postal code) from an address string.
 // It separates personal information from the address, supporting various formats:
 // - Labeled format: "Name: xxx Phone: xxx Address: xxx"
@@ -115,38 +129,33 @@ func ParsePersonInfo(str string) *AddressInfo {
 
 	// 先尝试提取带标签的信息
 	// 提取姓名 (支持: 姓名:xxx, 收货人:xxx, 收件人:xxx)
-	nameRe := regexp.MustCompile(`(?:姓名|收货人|收件人)[：:]\s*([^\s\d\n]+)`)
-	if match := nameRe.FindStringSubmatch(str); len(match) > 1 {
+	if match := labeledNameMatcher.FindStringSubmatch(str); len(match) > 1 {
 		compose.Name = strings.TrimSpace(match[1])
-		str = nameRe.ReplaceAllString(str, " ")
+		str = labeledNameMatcher.ReplaceAllString(str, " ")
 	}
 
 	// 提取手机号或座机号 (支持: 电话:xxx, 手机:xxx, 联系电话:xxx)
-	phoneRe := regexp.MustCompile(`(?:电话|手机号码|手机|联系电话)[：:]\s*([\d\-]+)`)
-	if match := phoneRe.FindStringSubmatch(str); len(match) > 1 {
+	if match := labeledPhoneMatcher.FindStringSubmatch(str); len(match) > 1 {
 		compose.Mobile = strings.TrimSpace(match[1])
-		str = phoneRe.ReplaceAllString(str, " ")
+		str = labeledPhoneMatcher.ReplaceAllString(str, " ")
 	}
 
 	// 提取所在地区 (支持: 所在地区:xxx)
-	regionRe := regexp.MustCompile(`所在地区[：:]\s*([^\n]+)`)
-	if match := regionRe.FindStringSubmatch(str); len(match) > 1 {
+	if match := labeledRegionMatcher.FindStringSubmatch(str); len(match) > 1 {
 		// 将所在地区保留在字符串中,不删除
 		// str 保持不变,让后续的地址解析处理
 	}
 
 	// 提取详细地址 (支持: 详细地址:xxx, 收货地址:xxx, 地址:xxx)
-	addrRe := regexp.MustCompile(`(?:详细地址|收货地址|地址)[：:]\s*([^\n]+)`)
-	if match := addrRe.FindStringSubmatch(str); len(match) > 1 {
+	if match := labeledAddrMatcher.FindStringSubmatch(str); len(match) > 1 {
 		// 保留详细地址在字符串中
-		str = addrRe.ReplaceAllString(str, " "+match[1])
+		str = labeledAddrMatcher.ReplaceAllString(str, " "+match[1])
 	}
 
 	// 如果还没有提取到姓名和手机号,尝试识别紧凑格式 (如: 马云13593464918陕西省...)
 	if compose.Name == "" && compose.Mobile == "" {
 		// 匹配: 2-4个汉字 + 7-12位数字 + 剩余内容
-		compactRe := regexp.MustCompile(`^([\x{4e00}-\x{9fa5}]{2,4})(\d{7,12})(.*)$`)
-		if match := compactRe.FindStringSubmatch(str); len(match) > 3 {
+		if match := compactPersonMatcher.FindStringSubmatch(str); len(match) > 3 {
 			compose.Name = match[1]
 			compose.Mobile = match[2]
 			str = match[3] // 保留剩余的地址部分
@@ -168,24 +177,20 @@ func ParsePersonInfo(str string) *AddressInfo {
 	}
 
 	// 将多个空格合并为一个
-	spaceRe := regexp.MustCompile(`\s{1,}`)
-	str = spaceRe.ReplaceAllString(str, " ")
+	str = spaceRunMatcher.ReplaceAllString(str, " ")
 
 	// 处理座机号格式 (如: 800-8585222)
-	telRe := regexp.MustCompile(`(\d{3,4})-(\d{6,8})`)
-	str = telRe.ReplaceAllString(str, "$1$2")
+	str = landlineMatcher.ReplaceAllString(str, "$1$2")
 
 	// 提取身份证号 (18位或17位+X)
-	idnRe := regexp.MustCompile(`\d{18}|\d{17}[Xx]`)
-	if match := idnRe.FindString(str); match != "" {
+	if match := idCardMatcher.FindString(str); match != "" {
 		compose.IDN = strings.ToUpper(match)
 		str = strings.ReplaceAll(str, match, "")
 	}
 
 	// 如果之前没有提取到手机号,现在提取
 	if compose.Mobile == "" {
-		mobileRe := regexp.MustCompile(`\d{7,12}`)
-		if match := mobileRe.FindString(str); match != "" {
+		if match := mobileMatcher.FindString(str); match != "" {
 			compose.Mobile = match
 			str = strings.ReplaceAll(str, match, "")
 		}
@@ -195,14 +200,13 @@ func ParsePersonInfo(str string) *AddressInfo {
 	}
 
 	// 提取邮编
-	postcodeRe := regexp.MustCompile(`\d{6}`)
-	if match := postcodeRe.FindString(str); match != "" {
+	if match := postcodeMatcher.FindString(str); match != "" {
 		compose.Postcode = match
 		str = strings.ReplaceAll(str, match, "")
 	}
 
 	// 清理多余空格
-	str = strings.TrimSpace(spaceRe.ReplaceAllString(str, " "))
+	str = strings.TrimSpace(spaceRunMatcher.ReplaceAllString(str, " "))
 
 	// 如果之前没有提取到姓名,现在提取
 	if compose.Name == "" {
