@@ -968,3 +968,37 @@ func TestGetZeroHourAndNightTimestampLocalZone(t *testing.T) {
 		assert.Equal(int64(86399), night-zero)
 	}
 }
+
+func TestBoundariesInRepeatedHour(t *testing.T) {
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 01:30 occurs twice when clocks go back.
+	for _, hour := range []int{5, 6} {
+		start := time.Date(2024, time.November, 3, hour, 0, 0, 0, time.UTC).In(loc)
+		at := start.Add(30*time.Minute + 15*time.Second + 123*time.Nanosecond)
+		minute := start.Add(30 * time.Minute)
+		if BeginOfMinute(at) != minute || EndOfMinute(at) != minute.Add(time.Minute-time.Nanosecond) {
+			t.Errorf("wrong minute for %v: %v to %v", at, BeginOfMinute(at), EndOfMinute(at))
+		}
+		if BeginOfHour(at) != start || EndOfHour(at) != start.Add(time.Hour-time.Nanosecond) {
+			t.Errorf("wrong hour for %v: %v to %v", at, BeginOfHour(at), EndOfHour(at))
+		}
+	}
+}
+
+func TestHalfHourClockChange(t *testing.T) {
+	loc, err := time.LoadLocation("Australia/Lord_Howe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// In October the clock skips straight from 01:59 to 02:30.
+	at := time.Date(2024, time.October, 6, 2, 45, 0, 0, loc)
+	if start := BeginOfHour(at); start != at.Add(-15*time.Minute) {
+		t.Errorf("unexpected start: %v", start)
+	}
+	if end := EndOfHour(at); end != at.Add(15*time.Minute-time.Nanosecond) {
+		t.Errorf("unexpected end: %v", end)
+	}
+}
