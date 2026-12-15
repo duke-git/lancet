@@ -398,7 +398,9 @@ func StructToUrlValues(targetStruct any) (url.Values, error) {
 		return nil, err
 	}
 
-	err = json.Unmarshal(jsonBytes, &m)
+	decoder := json.NewDecoder(bytes.NewReader(jsonBytes))
+	decoder.UseNumber()
+	err = decoder.Decode(&m)
 	if err != nil {
 		return nil, err
 	}
