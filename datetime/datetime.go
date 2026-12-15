@@ -238,29 +238,34 @@ func FormatStrToTime(str, format string, timezone ...string) (time.Time, error) 
 // BeginOfMinute return beginning minute time of day.
 // Play: https://go.dev/play/p/ieOLVJ9CiFT
 func BeginOfMinute(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, t.Hour(), t.Minute(), 0, 0, t.Location())
+	return t.Add(-time.Duration(t.Second())*time.Second - time.Duration(t.Nanosecond()))
 }
 
 // EndOfMinute return end minute time of day.
 // Play: https://go.dev/play/p/yrL5wGzPj4z
 func EndOfMinute(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, t.Hour(), t.Minute(), 59, int(time.Second-time.Nanosecond), t.Location())
+	return BeginOfMinute(t).Add(time.Minute - time.Nanosecond)
 }
 
 // BeginOfHour return beginning hour time of day.
 // Play: https://go.dev/play/p/GhdGFnDWpYs
 func BeginOfHour(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, t.Hour(), 0, 0, 0, t.Location())
+	start := BeginOfMinute(t).Add(-time.Duration(t.Minute()) * time.Minute)
+	// A clock change can also start partway through the hour.
+	if from, _ := t.ZoneBounds(); !from.IsZero() && from.After(start) {
+		return from
+	}
+	return start
 }
 
 // EndOfHour return end hour time of day.
 // Play: https://go.dev/play/p/6ce3j_6cVqN
 func EndOfHour(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, t.Hour(), 59, 59, int(time.Second-time.Nanosecond), t.Location())
+	next := BeginOfMinute(t).Add(time.Duration(60-t.Minute()) * time.Minute)
+	if _, until := t.ZoneBounds(); !until.IsZero() && until.Before(next) {
+		next = until
+	}
+	return next.Add(-time.Nanosecond)
 }
 
 // BeginOfDay return beginning hour time of day.
