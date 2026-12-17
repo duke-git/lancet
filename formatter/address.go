@@ -112,6 +112,18 @@ var (
 	postcodeMatcher      = regexp.MustCompile(`\d{6}`)
 )
 
+// personLabelReplacer replaces the keywords left in a ParsePersonInfo input with spaces.
+// At each position it tries the keys in argument order, so keep a label before any shorter
+// label it starts with (收货人 before 收货, 手机号码 before 手机).
+var personLabelReplacer = strings.NewReplacer(
+	"收货地址", " ", "详细地址", " ", "地址", " ", "收货人", " ",
+	"收件人", " ", "收货", " ", "所在地区", " ", "邮编", " ",
+	"电话", " ", "手机号码", " ", "身份证号码", " ", "身份证号", " ",
+	"身份证", " ", "姓名", " ", "联系电话", " ", "手机", " ",
+	"：", " ", ":", " ", "；", " ", ";", " ",
+	"，", " ", ",", " ", "。", " ", "\n", " ", "\r", " ",
+)
+
 // ParsePersonInfo extracts user information (name, phone, ID card, postal code) from an address string.
 // It separates personal information from the address, supporting various formats:
 // - Labeled format: "Name: xxx Phone: xxx Address: xxx"
@@ -163,18 +175,7 @@ func ParsePersonInfo(str string) *AddressInfo {
 	}
 
 	// 替换常见的地址关键词为空格
-	replacements := map[string]string{
-		"收货地址": " ", "详细地址": " ", "地址": " ", "收货人": " ",
-		"收件人": " ", "收货": " ", "所在地区": " ", "邮编": " ",
-		"电话": " ", "手机号码": " ", "身份证号码": " ", "身份证号": " ",
-		"身份证": " ", "姓名": " ", "联系电话": " ", "手机": " ",
-		"：": " ", ":": " ", "；": " ", ";": " ",
-		"，": " ", ",": " ", "。": " ", "\n": " ", "\r": " ",
-	}
-
-	for old, new := range replacements {
-		str = strings.ReplaceAll(str, old, new)
-	}
+	str = personLabelReplacer.Replace(str)
 
 	// 将多个空格合并为一个
 	str = spaceRunMatcher.ReplaceAllString(str, " ")
