@@ -1269,7 +1269,7 @@ func main() {
 
 ### <span id="ReplaceWithMap">ReplaceWithMap</span>
 
-<p>Returns a copy of `str`, which is replaced by a map in unordered way, case-sensitively.</p>
+<p>Returns a copy of `str` with every key of `replaces` replaced by its value, case-sensitively. `str` is scanned once from left to right and replaced text is not searched again. Where several keys match at the same position, the longest one is used.</p>
 
 <b>Signature:</b>
 
