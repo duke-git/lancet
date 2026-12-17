@@ -597,6 +597,31 @@ func TestIsChineseIdNum(t *testing.T) {
 	}
 }
 
+func TestIsChineseIdNumWholeString(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		input    string
+		expected bool
+	}{
+		{"valid id", "110105200503151230", true},
+		{"digit after the id", "1101052005031512301", false},
+		{"letters after the id", "110105200503151230abc", false},
+		{"letter inside the id", "110105200503151a2X", false},
+		{"15 chars", "110105200503151", false},
+		{"16 chars", "1101052005031512", false},
+		{"17 chars", "11010520050315123", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert := internal.NewAssert(t, "TestIsChineseIdNumWholeString")
+			assert.Equal(tt.expected, IsChineseIdNum(tt.input))
+		})
+	}
+}
+
 func TestIsCreditCard(t *testing.T) {
 	t.Parallel()
 
