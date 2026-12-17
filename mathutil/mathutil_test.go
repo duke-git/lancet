@@ -22,6 +22,12 @@ func TestTruncRoundInteger(t *testing.T) {
 	assert := internal.NewAssert(t, "TestTruncRoundInteger")
 	assert.Equal(42, TruncRound(42, 0))
 	assert.Equal(int8(-42), TruncRound(int8(-42), 2))
+	assert.Equal(int64(1<<53+1), TruncRound(int64(1<<53+1), 2))
+	assert.Equal(int64(math.MaxInt64), TruncRound(int64(math.MaxInt64), 0))
+	assert.Equal(int64(math.MinInt64+1), TruncRound(int64(math.MinInt64+1), -1))
+
+	type namedUint64 uint64
+	assert.Equal(namedUint64(math.MaxUint64), TruncRound(namedUint64(math.MaxUint64), 1))
 }
 
 func TestLCMIntermediateOverflow(t *testing.T) {
