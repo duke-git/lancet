@@ -7,6 +7,7 @@ import (
 	"errors"
 	"math/rand"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -492,15 +493,29 @@ func IndexOffset(str string, substr string, idxFrom int) int {
 	return -1
 }
 
-// ReplaceWithMap returns a copy of `str`,
-// which is replaced by a map in unordered way, case-sensitively.
+// ReplaceWithMap returns a copy of `str` with every key of `replaces` replaced
+// by its value, case-sensitively. `str` is scanned once from left to right and
+// replaced text is not searched again. Where several keys match at the same
+// position, the longest one is used.
 // Play: https://go.dev/play/p/h3t7CNj2Vvu
 func ReplaceWithMap(str string, replaces map[string]string) string {
-	for k, v := range replaces {
-		str = strings.ReplaceAll(str, k, v)
+	keys := make([]string, 0, len(replaces))
+	for k := range replaces {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if len(keys[i]) != len(keys[j]) {
+			return len(keys[i]) > len(keys[j])
+		}
+		return keys[i] < keys[j]
+	})
+
+	oldnew := make([]string, 0, 2*len(keys))
+	for _, k := range keys {
+		oldnew = append(oldnew, k, replaces[k])
 	}
 
-	return str
+	return strings.NewReplacer(oldnew...).Replace(str)
 }
 
 // SplitAndTrim splits string `str` by a string `delimiter` to a slice,

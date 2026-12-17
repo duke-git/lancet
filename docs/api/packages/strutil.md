@@ -1268,7 +1268,7 @@ func main() {
 
 ### <span id="ReplaceWithMap">ReplaceWithMap</span>
 
-<p>返回`str`的副本，以无序的方式被map替换，区分大小写。</p>
+<p>返回`str`的副本，其中`replaces`的每个键都被替换为对应的值，区分大小写。`str`从左到右只扫描一次，替换后的文本不会再被匹配。同一位置有多个键匹配时，使用最长的键。</p>
 
 <b>函数签名:</b>
 
