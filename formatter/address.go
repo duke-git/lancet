@@ -165,12 +165,15 @@ func ParsePersonInfo(str string) *AddressInfo {
 	}
 
 	// 如果还没有提取到姓名和手机号,尝试识别紧凑格式 (如: 马云13593464918陕西省...)
+	compact := false
 	if compose.Name == "" && compose.Mobile == "" {
 		// 匹配: 2-4个汉字 + 7-12位数字 + 剩余内容
 		if match := compactPersonMatcher.FindStringSubmatch(str); len(match) > 3 {
-			compose.Name = match[1]
+			// 号码前的标签不是姓名 (如: 联系电话13900139000)
+			compose.Name = strings.TrimSpace(personLabelReplacer.Replace(match[1]))
 			compose.Mobile = match[2]
 			str = match[3] // 保留剩余的地址部分
+			compact = true
 		}
 	}
 
@@ -209,8 +212,8 @@ func ParsePersonInfo(str string) *AddressInfo {
 	// 清理多余空格
 	str = strings.TrimSpace(spaceRunMatcher.ReplaceAllString(str, " "))
 
-	// 如果之前没有提取到姓名,现在提取
-	if compose.Name == "" {
+	// 如果之前没有提取到姓名,现在提取 (紧凑格式中号码前只有标签时,剩余部分是地址,不从中取姓名)
+	if compose.Name == "" && !compact {
 		// 提取姓名（取最短的词作为姓名,排除空字符串）
 		splitArr := strings.Split(str, " ")
 		if len(splitArr) > 0 {
