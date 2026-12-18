@@ -270,6 +270,15 @@ func TestParsePersonInfoUnlabeledKeywords(t *testing.T) {
 			input: "收件人李四 联系电话13900139000 身份证号码11010119900101123X 天津市河西区友谊路20号",
 			want:  AddressInfo{Name: "李四", Mobile: "13900139000", IDN: "11010119900101123X", Addr: "天津市河西区友谊路20号"},
 		},
+		{
+			// A label glued to the number is not a name.
+			input: "联系电话13900139000 身份证号码11010119900101123X 邮编100000 天津市河西区",
+			want:  AddressInfo{Mobile: "13900139000", IDN: "11010119900101123X", Postcode: "100000", Addr: "天津市河西区"},
+		},
+		{
+			input: "姓名张三13800138000 北京市朝阳区建国路1号",
+			want:  AddressInfo{Name: "张三", Mobile: "13800138000", Addr: "北京市朝阳区建国路1号"},
+		},
 	}
 
 	for _, tt := range tests {
