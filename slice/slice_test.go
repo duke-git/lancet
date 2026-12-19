@@ -990,6 +990,11 @@ func TestUnique(t *testing.T) {
 
 	assert.Equal([]int{1, 2, 3}, Unique([]int{1, 2, 2, 3}))
 	assert.Equal([]string{"a", "b", "c"}, Unique([]string{"a", "a", "b", "c"}))
+
+	// the input slice is left as it is
+	nums := []int{1, 1, 2, 3}
+	assert.Equal([]int{1, 2, 3}, Unique(nums))
+	assert.Equal([]int{1, 1, 2, 3}, nums)
 }
 
 func TestUniqueBy(t *testing.T) {
@@ -1002,6 +1007,13 @@ func TestUniqueBy(t *testing.T) {
 	})
 
 	assert.Equal([]int{1, 2, 3, 4}, actual)
+
+	// the input slice is left as it is
+	nums := []int{1, 5, 2, 3}
+	assert.Equal([]int{1, 2, 3}, UniqueBy(nums, func(val int) int {
+		return val % 4
+	}))
+	assert.Equal([]int{1, 5, 2, 3}, nums)
 }
 
 func TestUniqueByField(t *testing.T) {

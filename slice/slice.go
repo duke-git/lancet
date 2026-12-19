@@ -862,7 +862,7 @@ func Unique[T comparable](slice []T) []T {
 	}
 
 	seen := make(map[T]struct{}, len(slice))
-	result := slice[:0]
+	result := make([]T, 0, len(slice))
 
 	for _, item := range slice {
 		if _, exists := seen[item]; !exists {
@@ -883,7 +883,7 @@ func UniqueBy[T any, U comparable](slice []T, iteratee func(item T) U) []T {
 	}
 
 	seen := make(map[U]struct{}, len(slice))
-	result := slice[:0]
+	result := make([]T, 0, len(slice))
 
 	for _, item := range slice {
 		key := iteratee(item)
