@@ -707,6 +707,31 @@ func TestReplaceWithMap(t *testing.T) {
 	assert.Equal(ReplaceWithMap(str, replaces), "1c 12 12 1c")
 }
 
+func TestReplaceWithMapOverlappingKeys(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestReplaceWithMapOverlappingKeys")
+
+	tests := []struct {
+		str      string
+		replaces map[string]string
+		want     string
+	}{
+		{"ab", map[string]string{"a": "b", "b": "c"}, "bc"},
+		{"abc", map[string]string{"ab": "1", "bc": "2"}, "1c"},
+		{"Mr. Mrs. Smith", map[string]string{"Mr": "Mister", "Mrs": "Missus"}, "Mister. Missus. Smith"},
+		{"abc", map[string]string{}, "abc"},
+		{"abc", nil, "abc"},
+	}
+
+	// The result must not depend on the map iteration order.
+	for i := 0; i < 100; i++ {
+		for _, tt := range tests {
+			assert.Equal(tt.want, ReplaceWithMap(tt.str, tt.replaces))
+		}
+	}
+}
+
 func TestTrim(t *testing.T) {
 	t.Parallel()
 	if got := Trim("\u0085\u00a0value\u00a0\u0085"); got != "value" {
