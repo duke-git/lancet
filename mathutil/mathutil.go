@@ -68,10 +68,16 @@ func Percent(val, total float64, n int) float64 {
 	if total == 0 {
 		return float64(0)
 	}
-	tmp := val / total * 100
-	result := RoundToFloat(tmp, n)
 
-	return result
+	// divide exactly: val / total * 100 in floats can land just below a half (9.0 / 2000 * 100 = 0.44999999999999996)
+	v, ok1 := new(big.Rat).SetString(strconv.FormatFloat(val, 'f', -1, 64))
+	t, ok2 := new(big.Rat).SetString(strconv.FormatFloat(total, 'f', -1, 64))
+	if !ok1 || !ok2 {
+		return RoundToFloat(val/total*100, n)
+	}
+	v.Quo(v, t)
+
+	return roundRat(v.Mul(v, big.NewRat(100, 1)), n)
 }
 
 // RoundToString round off to n decimal places.
@@ -200,6 +206,11 @@ func decimalRound[T constraints.Float | constraints.Integer](x T, n int) float64
 		return f
 	}
 
+	return roundRat(r, n)
+}
+
+// roundRat rounds r to n decimal places, halves away from zero. It changes r.
+func roundRat(r *big.Rat, n int) float64 {
 	scale := new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(Abs(n))), nil))
 	if n >= 0 {
 		r.Mul(r, scale)

@@ -72,6 +72,13 @@ func TestPercent(t *testing.T) {
 	assert.EqualValues(33.33, Percent(0.1, 0.3, 2))
 	assert.EqualValues(-7.42, Percent(-30305, 408420, 2))
 	assert.EqualValues(1.01, Percent(1.005, 100, 2))
+
+	// val / total * 100 in floats lands just below the half
+	assert.EqualValues(0.5, Percent(9, 2000, 1))
+	assert.EqualValues(1.9, Percent(37, 2000, 1))
+	assert.EqualValues(58, Percent(23, 40, 0))
+	assert.EqualValues(-0.5, Percent(-9, 2000, 1))
+	assert.EqualValues(0, Percent(1, 0, 2))
 }
 
 func TestIntegerRoundingScale(t *testing.T) {
