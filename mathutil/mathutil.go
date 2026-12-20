@@ -77,18 +77,13 @@ func Percent(val, total float64, n int) float64 {
 // RoundToString round off to n decimal places.
 // Play: https://go.dev/play/p/kZwpBRAcllO
 func RoundToString[T constraints.Float | constraints.Integer](x T, n int) string {
-	tmp := math.Pow(10.0, float64(n))
-	r := math.Round(float64(x) * tmp)
-	result := strconv.FormatFloat(r/tmp, 'f', n, 64)
-	return result
+	return strconv.FormatFloat(decimalRound(x, n), 'f', n, 64)
 }
 
 // RoundToFloat round off to n decimal places.
 // Play: https://go.dev/play/p/ghyb528JRJL
 func RoundToFloat[T constraints.Float | constraints.Integer](x T, n int) float64 {
-	tmp := math.Pow(10.0, float64(n))
-	r := math.Round(float64(x) * tmp)
-	return r / tmp
+	return decimalRound(x, n)
 }
 
 // TruncRound round off n decimal places.
@@ -176,6 +171,50 @@ func decimalFloorCeil[T constraints.Float | constraints.Integer](x T, n int, cei
 	if ceil && !r.IsInt() {
 		q.Add(q, big.NewInt(1))
 	}
+
+	r.SetInt(q)
+	if n >= 0 {
+		r.Quo(r, scale)
+	} else {
+		r.Mul(r, scale)
+	}
+	result, _ := r.Float64()
+	return result
+}
+
+// decimalRound rounds x to n decimal places, halves away from zero like math.Round.
+// It works on the shortest decimal form of x, so values such as 1.005 (stored as
+// 1.00499999...) or 0.285 (stored as 0.28499999...) are not moved by one unit.
+func decimalRound[T constraints.Float | constraints.Integer](x T, n int) float64 {
+	f := float64(x)
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return f
+	}
+
+	bitSize := 64
+	if reflect.TypeOf(x).Kind() == reflect.Float32 {
+		bitSize = 32
+	}
+	r, ok := new(big.Rat).SetString(strconv.FormatFloat(f, 'f', -1, bitSize))
+	if !ok {
+		return f
+	}
+
+	scale := new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(Abs(n))), nil))
+	if n >= 0 {
+		r.Mul(r, scale)
+	} else {
+		r.Quo(r, scale)
+	}
+
+	half := big.NewRat(1, 2)
+	if r.Sign() < 0 {
+		half.Neg(half)
+	}
+	r.Add(r, half)
+
+	// big.Int.Quo truncates toward zero, so adding a signed half rounds halves away from zero.
+	q := new(big.Int).Quo(r.Num(), r.Denom())
 
 	r.SetInt(q)
 	if n >= 0 {
