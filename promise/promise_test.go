@@ -383,3 +383,35 @@ func TestRaceAnyAllDoNotLeakGoroutines(t *testing.T) {
 
 	assert.Equal(true, runtime.NumGoroutine() <= before)
 }
+
+func TestNew_PanicInRunnable(t *testing.T) {
+	t.Parallel()
+
+	t.Run("panic after resolve keeps the resolved value", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestNew_PanicInRunnable")
+
+		p := New(func(resolve func(int), reject func(error)) {
+			resolve(1)
+			panic("boom")
+		})
+
+		val, err := p.Await()
+
+		assert.Equal(1, val)
+		assert.IsNil(err)
+	})
+
+	t.Run("panic before settle rejects the promise", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestNew_PanicInRunnable")
+
+		p := New(func(resolve func(int), reject func(error)) {
+			panic("boom")
+		})
+
+		val, err := p.Await()
+
+		assert.Equal(0, val)
+		assert.IsNotNil(err)
+		assert.Equal("boom", err.Error())
+	})
+}
