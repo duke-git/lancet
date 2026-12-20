@@ -268,11 +268,33 @@ func EndOfHour(t time.Time) time.Time {
 	return next.Add(-time.Nanosecond)
 }
 
-// BeginOfDay return beginning hour time of day.
+// BeginOfDay returns the first instant of the local day.
 // Play: https://go.dev/play/p/94m_UT6cWs9
 func BeginOfDay(t time.Time) time.Time {
 	y, m, d := t.Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
+	start := time.Date(y, m, d, 0, 0, 0, 0, t.Location())
+	// When the clocks skip midnight, time.Date can land on the previous
+	// evening. The transition itself is the first instant of this day.
+	if start.Day() != d {
+		_, next := start.ZoneBounds()
+		if !next.IsZero() {
+			return next
+		}
+	}
+	// If midnight occurred twice, time.Date may pick the later occurrence.
+	if from, _ := start.ZoneBounds(); !from.IsZero() {
+		_, before := from.Add(-time.Nanosecond).Zone()
+		_, after := start.Zone()
+		if before > after {
+			first := start.Add(-time.Duration(before-after) * time.Second)
+			fy, fm, fd := first.Date()
+			h, min, sec := first.Clock()
+			if first.Before(from) && fy == y && fm == m && fd == d && h == 0 && min == 0 && sec == 0 {
+				return first
+			}
+		}
+	}
+	return start
 }
 
 // EndOfDay return end time of day.
