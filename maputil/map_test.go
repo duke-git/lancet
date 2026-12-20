@@ -38,6 +38,40 @@ func TestMapToStructInvalidInputs(t *testing.T) {
 	}
 }
 
+func TestMapToSliceOfStructs(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestMapToSliceOfStructs")
+
+	type address struct {
+		Number int `json:"number"`
+	}
+	type person struct {
+		Name string  `json:"name"`
+		Age  int     `json:"age"`
+		Addr address `json:"address"`
+	}
+
+	var people []person
+	err := MapTo([]map[string]string{{"name": "Ann"}, {"name": "Bob"}}, &people)
+	assert.IsNil(err)
+	assert.Equal([]person{{Name: "Ann"}, {Name: "Bob"}}, people)
+
+	err = MapTo([]any{map[string]any{"age": 28, "address": map[string]int{"number": 4}}}, &people)
+	assert.IsNil(err)
+	assert.Equal([]person{{Age: 28, Addr: address{Number: 4}}}, people)
+
+	// a nil value is an error, as it is in MapToStruct
+	for _, src := range []map[string]any{
+		{"name": nil},
+		{"address": nil},
+		{"address": map[string]any{"number": nil}},
+	} {
+		err = MapTo([]any{src}, &people)
+		assert.IsNotNil(err)
+	}
+}
+
 func TestKeys(t *testing.T) {
 	t.Parallel()
 
