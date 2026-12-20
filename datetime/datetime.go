@@ -281,6 +281,19 @@ func BeginOfDay(t time.Time) time.Time {
 			return next
 		}
 	}
+	// If midnight occurred twice, time.Date may pick the later occurrence.
+	if from, _ := start.ZoneBounds(); !from.IsZero() {
+		_, before := from.Add(-time.Nanosecond).Zone()
+		_, after := start.Zone()
+		if before > after {
+			first := start.Add(-time.Duration(before-after) * time.Second)
+			fy, fm, fd := first.Date()
+			h, min, sec := first.Clock()
+			if first.Before(from) && fy == y && fm == m && fd == d && h == 0 && min == 0 && sec == 0 {
+				return first
+			}
+		}
+	}
 	return start
 }
 

@@ -28,3 +28,25 @@ func TestBeginOfDaySkippedMidnight(t *testing.T) {
 		}
 	}
 }
+
+func TestBeginOfDayRepeatedMidnight(t *testing.T) {
+	loc, err := time.LoadLocation("Asia/Amman")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Local midnight on October 30 occurred at 21:00 and 22:00 UTC on October 29.
+	want := time.Date(2020, time.October, 29, 21, 0, 0, 0, time.UTC)
+	for _, input := range []time.Time{
+		want,
+		want.Add(30 * time.Minute),
+		want.Add(time.Hour),
+		want.Add(90 * time.Minute),
+		time.Date(2020, time.October, 30, 12, 0, 0, 0, loc),
+	} {
+		input = input.In(loc)
+		if got := BeginOfDay(input); !got.Equal(want) {
+			t.Errorf("BeginOfDay(%v) = %v, want %v", input, got, want.In(loc))
+		}
+	}
+}
