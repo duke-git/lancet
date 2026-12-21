@@ -830,7 +830,11 @@ func commaInt64(n int64) string {
 	if neg {
 		n = -n
 	}
-	s := strconv.FormatInt(n, 10)
+	// uint64(n) is also right for math.MinInt64, whose negation overflows
+	s := strconv.FormatUint(uint64(n), 10)
+	if neg {
+		return "-" + addCommas(s)
+	}
 	return addCommas(s)
 }
 
