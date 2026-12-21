@@ -104,7 +104,7 @@ var (
 	labeledPhoneMatcher  = regexp.MustCompile(`(?:电话|手机号码|手机|联系电话)[：:]\s*([\d\-]+)`)
 	labeledRegionMatcher = regexp.MustCompile(`所在地区[：:]\s*([^\n]+)`)
 	labeledAddrMatcher   = regexp.MustCompile(`(?:详细地址|收货地址|地址)[：:]\s*([^\n]+)`)
-	compactPersonMatcher = regexp.MustCompile(`^([\x{4e00}-\x{9fa5}]{2,4})(\d{7,12})(.*)$`)
+	compactPersonMatcher = regexp.MustCompile(`^([\x{4e00}-\x{9fa5}]{2,4})(\d{7,12})(\D.*)?$`)
 	spaceRunMatcher      = regexp.MustCompile(`\s{1,}`)
 	landlineMatcher      = regexp.MustCompile(`(\d{3,4})-(\d{6,8})`)
 	idCardMatcher        = regexp.MustCompile(`\d{18}|\d{17}[Xx]`)
@@ -167,7 +167,7 @@ func ParsePersonInfo(str string) *AddressInfo {
 	// 如果还没有提取到姓名和手机号,尝试识别紧凑格式 (如: 马云13593464918陕西省...)
 	compact := false
 	if compose.Name == "" && compose.Mobile == "" {
-		// 匹配: 2-4个汉字 + 7-12位数字 + 剩余内容
+		// 匹配: 2-4个汉字 + 7-12位数字 + 剩余内容 (数字后不能再跟数字,否则如身份证号会被截成手机号)
 		if match := compactPersonMatcher.FindStringSubmatch(str); len(match) > 3 {
 			// 号码前的标签不是姓名 (如: 联系电话13900139000)
 			compose.Name = strings.TrimSpace(personLabelReplacer.Replace(match[1]))
