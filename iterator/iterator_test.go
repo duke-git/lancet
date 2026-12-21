@@ -155,6 +155,16 @@ func TestRangeIterator(t *testing.T) {
 		assert.Equal(false, iter.HasNext())
 	})
 
+	t.Run("range iterator overflow: ", func(t *testing.T) {
+		iter := FromRange[int8](120, 127, 5)
+		assert.Equal([]int8{120, 125}, ToSlice[int8](iter))
+		assert.Equal(false, iter.HasNext())
+
+		iter2 := FromRange[uint8](250, 255, 3)
+		assert.Equal([]uint8{250, 253}, ToSlice[uint8](iter2))
+		assert.Equal(false, iter2.HasNext())
+	})
+
 }
 
 func TestChannelIterator(t *testing.T) {

@@ -177,6 +177,10 @@ func (iter *RangeIterator[T]) Next() (T, bool) {
 	}
 	num := iter.current
 	iter.current += iter.step
+	// stop when adding step overflows or no longer moves a float forward
+	if iter.current <= num {
+		iter.current = iter.end
+	}
 	return num, true
 }
 
