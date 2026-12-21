@@ -1051,3 +1051,27 @@ func TestToMarkdownTableDefaultColumnOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestToMarkdownTableNegativeNumbers(t *testing.T) {
+	t.Parallel()
+
+	data := []map[string]interface{}{
+		{"name": "a", "amount": -5},
+		{"name": "b", "amount": int8(-128)},
+		{"name": "c", "amount": int32(-1234567)},
+		{"name": "d", "amount": int64(-9223372036854775808)},
+		{"name": "e", "amount": 1234567},
+	}
+
+	expected := "| name | amount |\n" +
+		"|---|---|\n" +
+		"| a | -5 |\n" +
+		"| b | -128 |\n" +
+		"| c | -1,234,567 |\n" +
+		"| d | -9,223,372,036,854,775,808 |\n" +
+		"| e | 1,234,567 |\n"
+
+	if result := ToMarkdownTable(data, nil, []string{"name", "amount"}); result != expected {
+		t.Fatalf("expected:\n%s\ngot:\n%s", expected, result)
+	}
+}
