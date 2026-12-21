@@ -80,6 +80,39 @@ func TestSliceIterator(t *testing.T) {
 		data := ToSlice[int](iter)
 		assert.Equal([]int{2, 3, 4}, data)
 	})
+
+	// Prev
+	t.Run("slice iterator Prev: ", func(t *testing.T) {
+		iter := FromSlice([]int{1, 2, 3})
+		iter.Next()
+		iter.Next()
+		iter.Prev()
+		item, ok := iter.Next()
+		assert.Equal(2, item)
+		assert.Equal(true, ok)
+
+		// Next returned the last element
+		iter.Next()
+		iter.Prev()
+		item, ok = iter.Next()
+		assert.Equal(3, item)
+		assert.Equal(true, ok)
+
+		// Next returned false
+		_, ok = iter.Next()
+		assert.Equal(false, ok)
+		iter.Prev()
+		item, ok = iter.Next()
+		assert.Equal(3, item)
+		assert.Equal(true, ok)
+
+		// no elements, so Prev goes back to the initial state
+		empty := FromSlice([]int{})
+		empty.Next()
+		empty.Prev()
+		_, ok = empty.Next()
+		assert.Equal(false, ok)
+	})
 }
 
 func TestRangeIterator(t *testing.T) {
