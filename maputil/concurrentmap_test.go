@@ -3,6 +3,7 @@ package maputil
 import (
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/duke-git/lancet/v2/internal"
@@ -125,6 +126,34 @@ func TestConcurrentMap_GetAndDelete(t *testing.T) {
 	}
 
 	wg2.Wait()
+}
+
+func TestConcurrentMap_GetAndDeleteOnce(t *testing.T) {
+	cm := NewConcurrentMap[string, int](1)
+
+	for round := 0; round < 1000; round++ {
+		cm.Set("key", round)
+
+		var hits int32
+		var start, done sync.WaitGroup
+		start.Add(1)
+		for i := 0; i < 8; i++ {
+			done.Add(1)
+			go func() {
+				defer done.Done()
+				start.Wait()
+				if _, ok := cm.GetAndDelete("key"); ok {
+					atomic.AddInt32(&hits, 1)
+				}
+			}()
+		}
+		start.Done()
+		done.Wait()
+
+		if hits != 1 {
+			t.Fatalf("round %d: GetAndDelete returned the value to %d callers, want 1", round, hits)
+		}
+	}
 }
 
 func TestConcurrentMap_Has(t *testing.T) {
