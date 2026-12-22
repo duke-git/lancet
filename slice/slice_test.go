@@ -1229,6 +1229,26 @@ func TestDifferenceWith(t *testing.T) {
 	assert.Equal([]int{1, 5}, DifferenceWith(s1, s2, isDouble))
 }
 
+func TestDifferenceWithComparatorArguments(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestDifferenceWithComparatorArguments")
+	compared := []int{-1, -4, -5}
+	calls := 0
+	comparator := func(value, other int) bool {
+		calls++
+		if value <= 0 || other >= 0 {
+			t.Errorf("unexpected comparison: %d and %d", value, other)
+		}
+		return value == -other
+	}
+
+	assert.Equal([]int{}, DifferenceWith([]int{}, compared, comparator))
+	assert.Equal(0, calls)
+	assert.Equal([]int{3, 3}, DifferenceWith([]int{1, 3, 3, 4}, compared, comparator))
+	assert.Equal(9, calls)
+}
+
 func TestDifferenceBy(t *testing.T) {
 	t.Parallel()
 
