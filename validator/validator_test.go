@@ -401,6 +401,9 @@ func TestIsIpV4(t *testing.T) {
 		{"256.0.0.1", false},
 		{"127.0.0.a", false},
 		{"", false},
+		{"::ffff:192.168.1.1", false},
+		{"::ffff:c0a8:101", false},
+		{"0:0:0:0:0:ffff:7f00:1", false},
 	}
 
 	for _, tt := range tests {
@@ -424,6 +427,9 @@ func TestIsIpV6(t *testing.T) {
 		{"2001:db8::8a2e:37023:7334", false},
 		{"2001::25de::cade", false},
 		{"", false},
+		{"::ffff:192.168.1.1", true},
+		{"::ffff:c0a8:101", true},
+		{"0:0:0:0:0:ffff:7f00:1", true},
 	}
 
 	for _, tt := range tests {
