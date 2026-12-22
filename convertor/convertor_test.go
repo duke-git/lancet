@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strconv"
 	"testing"
+	"time"
 	"unicode/utf8"
 	"unsafe"
 
@@ -450,6 +451,45 @@ func TestDeepClone(t *testing.T) {
 			t.Fatalf("[TestDeepClone case #%d failed] unequal objects", i)
 		}
 	}
+}
+
+func TestDeepCloneTime(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestDeepCloneTime")
+
+	now := time.Now()
+	assert.Equal(true, DeepClone(now).Equal(now))
+
+	type Timestamp time.Time
+	type Event struct {
+		CreatedAt time.Time
+		UpdatedAt *time.Time
+		SeenAt    *time.Time
+		Custom    Timestamp
+		History   []time.Time
+		ByName    map[string]time.Time
+	}
+
+	src := Event{
+		CreatedAt: now,
+		UpdatedAt: &now,
+		SeenAt:    &now,
+		Custom:    Timestamp(now),
+		History:   []time.Time{now},
+		ByName:    map[string]time.Time{"start": now},
+	}
+
+	cloned := DeepClone(src)
+	if !reflect.DeepEqual(src, cloned) {
+		t.Fatalf("expected %+v, got %+v", src, cloned)
+	}
+
+	assert.Equal(false, src.UpdatedAt == cloned.UpdatedAt)
+	assert.Equal(true, cloned.UpdatedAt == cloned.SeenAt)
+
+	*cloned.UpdatedAt = now.Add(time.Hour)
+	assert.Equal(true, src.UpdatedAt.Equal(now))
 }
 
 func TestCopyProperties(t *testing.T) {

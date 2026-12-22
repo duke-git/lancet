@@ -4,7 +4,12 @@
 // Package convertor implements some functions to convert data.
 package convertor
 
-import "reflect"
+import (
+	"reflect"
+	"time"
+)
+
+var timeType = reflect.TypeOf(time.Time{})
 
 type cloner struct {
 	ptrs map[reflect.Type]map[uintptr]reflect.Value
@@ -164,6 +169,12 @@ func (c *cloner) cloneStruct(v reflect.Value) reflect.Value {
 			c.ptrs[clonedStructPtr.Type()] = ptrs
 		}
 		ptrs[v.UnsafeAddr()] = clonedStructPtr
+	}
+
+	// time.Time keeps its value in unexported fields, copy it as a whole.
+	if v.CanConvert(timeType) {
+		clonedStruct.Set(v)
+		return clonedStruct
 	}
 
 	for i := 0; i < v.NumField(); i++ {
