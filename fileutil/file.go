@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -909,32 +910,63 @@ func isCsvSupportedType(v interface{}) bool {
 // ChunkRead reads a block from the file at the specified offset and returns all lines within the block
 // Play: https://go.dev/play/p/r0hPmKWhsgf
 func ChunkRead(file *os.File, offset int64, size int, bufPool *sync.Pool) ([]string, error) {
-	buf := bufPool.Get().([]byte)[:size] // 从Pool获取缓冲区并调整大小
-	n, err := file.ReadAt(buf, offset)   // 从指定偏移读取数据到缓冲区
+	return chunkRead(file, offset, size, bufPool, false)
+}
+
+func chunkRead(file *os.File, offset int64, size int, bufPool *sync.Pool, completeLines bool) ([]string, error) {
+	buf := bufPool.Get().([]byte)[:size]
+	defer func() { bufPool.Put(buf) }()
+
+	n, err := file.ReadAt(buf, offset)
 	if err != nil && err != io.EOF {
 		return nil, err
 	}
-	buf = buf[:n] // 调整切片以匹配实际读取的字节数
+	buf = buf[:n]
+	block := buf
 
-	var lines []string
-	var lineStart int
-	for i, b := range buf {
-		if b == '\n' {
-			line := string(buf[lineStart:i]) // 不包括换行符
-			lines = append(lines, line)
-			lineStart = i + 1 // 设置下一行的开始
+	// A line belongs to the chunk containing its first byte. Skip any
+	// leading continuation, since its owning chunk reads the remainder.
+	if completeLines && offset > 0 && len(block) > 0 {
+		var previous [1]byte
+		if _, err := file.ReadAt(previous[:], offset-1); err != nil {
+			return nil, err
+		}
+		if previous[0] != '\n' {
+			end := bytes.IndexByte(block, '\n')
+			if end < 0 {
+				return nil, nil
+			}
+			block = block[end+1:]
 		}
 	}
 
-	if lineStart < len(buf) { // 处理块末尾的行
-		line := string(buf[lineStart:])
+	var lines []string
+	var lineStart int
+	for i, b := range block {
+		if b == '\n' {
+			lines = append(lines, string(block[lineStart:i]))
+			lineStart = i + 1
+		}
+	}
+
+	if lineStart < len(block) {
+		line := string(block[lineStart:])
+		if completeLines && err != io.EOF {
+			end := offset + int64(n)
+			reader := bufio.NewReader(io.NewSectionReader(file, end, math.MaxInt64-end))
+			tail, err := reader.ReadString('\n')
+			if err != nil && err != io.EOF {
+				return nil, err
+			}
+			line += strings.TrimSuffix(tail, "\n")
+		}
 		lines = append(lines, line)
 	}
-	bufPool.Put(buf) // 读取完成后，将缓冲区放回Pool
 	return lines, nil
 }
 
-// ParallelChunkRead reads the file in parallel and send each chunk of lines to the specified channel.
+// ParallelChunkRead reads the file in parallel and sends chunks of complete lines to the specified channel.
+// A line spanning multiple chunks is sent once, by the chunk where it starts.
 // filePath 文件路径
 // chunkSizeMB 分块的大小（单位MB，设置为0时使用默认100MB）,设置过大反而不利，视情调整
 // maxGoroutine 并发读取分块的数量，设置为0时使用CPU核心数
@@ -984,8 +1016,8 @@ func ParallelChunkRead(filePath string, linesCh chan<- []string, chunkSizeMB, ma
 		wg.Add(1)
 		go func() {
 			for chunkOffset := range chunkOffsetCh {
-				chunk, err := ChunkRead(f, chunkOffset, chunkSize, &bufPool)
-				if err == nil {
+				chunk, err := chunkRead(f, chunkOffset, chunkSize, &bufPool, true)
+				if err == nil && len(chunk) > 0 {
 					linesCh <- chunk
 				}
 
