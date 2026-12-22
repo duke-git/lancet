@@ -698,6 +698,49 @@ func TestParallelChunkRead(t *testing.T) {
 	assert.Equal(2, totalLines)
 }
 
+func TestParallelChunkReadPreservesCompleteLines(t *testing.T) {
+	const chunkSize = 1024 * 1024
+	for _, firstLineLength := range []int{chunkSize - 2, chunkSize - 1} {
+		want := []string{
+			strings.Repeat("a", firstLineLength),
+			"é split across a chunk boundary",
+			strings.Repeat("b", 2*chunkSize+19),
+			"",
+			"last line without newline",
+		}
+		path := filepath.Join(t.TempDir(), "large.txt")
+		if err := os.WriteFile(path, []byte(strings.Join(want, "\n")), 0600); err != nil {
+			t.Fatal(err)
+		}
+		for _, workers := range []int{1, 4} {
+			t.Run(fmt.Sprintf("firstLine=%d/workers=%d", firstLineLength, workers), func(t *testing.T) {
+				linesCh := make(chan []string, workers)
+				errCh := make(chan error, 1)
+				go func() { errCh <- ParallelChunkRead(path, linesCh, 1, workers) }()
+				counts := make(map[string]int)
+				total := 0
+				for lines := range linesCh {
+					for _, line := range lines {
+						counts[line]++
+						total++
+					}
+				}
+				if err := <-errCh; err != nil {
+					t.Fatal(err)
+				}
+				if total != len(want) {
+					t.Errorf("read %d lines, want %d", total, len(want))
+				}
+				for _, line := range want {
+					if counts[line] != 1 {
+						t.Errorf("line with %d bytes appeared %d times, want 1", len(line), counts[line])
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestChunkRead(t *testing.T) {
 	assert := internal.NewAssert(t, "TestChunkRead")
 
