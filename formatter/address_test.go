@@ -280,9 +280,13 @@ func TestParsePersonInfoUnlabeledKeywords(t *testing.T) {
 			want:  AddressInfo{Name: "张三", Mobile: "13800138000", Addr: "北京市朝阳区建国路1号"},
 		},
 		{
-			// An ID number glued to its label is not a phone number.
-			input: "身份证号110101199001011234 张三 北京市朝阳区",
-			want:  AddressInfo{Name: "张三", IDN: "110101199001011234", Addr: "北京市朝阳区"},
+			// An ID number glued to a name or a label is not a phone number.
+			input: "张三110101199001011234北京市朝阳区建国路1号",
+			want:  AddressInfo{Name: "张三", IDN: "110101199001011234", Addr: "北京市朝阳区建国路1号"},
+		},
+		{
+			input: "身份证号11010119900101123X 北京市朝阳区建国路1号",
+			want:  AddressInfo{IDN: "11010119900101123X", Addr: "北京市朝阳区建国路1号"},
 		},
 	}
 
