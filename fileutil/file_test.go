@@ -517,6 +517,31 @@ func TestWriteMapsToCsv(t *testing.T) {
 	assert.Equal("female", content[1][2])
 }
 
+func TestWriteMapsToCsvEmptyRecords(t *testing.T) {
+	assert := internal.NewAssert(t, "TestWriteMapsToCsvEmptyRecords")
+	path := filepath.Join(t.TempDir(), "empty.csv")
+
+	assert.IsNil(WriteMapsToCsv(path, nil, false, ','))
+	content, err := os.ReadFile(path)
+	assert.IsNil(err)
+	assert.Equal("", string(content))
+
+	assert.IsNil(WriteMapsToCsv(path, nil, false, ',', []string{"Name", "Age"}))
+	content, err = os.ReadFile(path)
+	assert.IsNil(err)
+	assert.Equal("Name,Age\n", string(content))
+
+	assert.IsNil(WriteMapsToCsv(path, []map[string]any{}, true, ','))
+	content, err = os.ReadFile(path)
+	assert.IsNil(err)
+	assert.Equal("Name,Age\n", string(content))
+
+	assert.IsNil(WriteMapsToCsv(path, []map[string]any{}, false, ','))
+	content, err = os.ReadFile(path)
+	assert.IsNil(err)
+	assert.Equal("", string(content))
+}
+
 func TestWriteStringToFile(t *testing.T) {
 	assert := internal.NewAssert(t, "TestWriteStringToFile")
 
