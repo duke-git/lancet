@@ -235,6 +235,35 @@ func TestSetRetryTimes(t *testing.T) {
 	assert.Equal(3, number)
 }
 
+func TestRetrySkipsAttemptWhenContextDone(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	expired, cancelExpired := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancelExpired()
+
+	for _, test := range []struct {
+		name string
+		ctx  context.Context
+	}{
+		{"cancelled", ctx},
+		{"deadline expired", expired},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			calls := 0
+			err := Retry(func() error {
+				calls++
+				return nil
+			}, Context(test.ctx))
+			if err == nil || err.Error() != "retry is cancelled" {
+				t.Errorf("Retry error = %v, want cancellation error", err)
+			}
+			if calls != 0 {
+				t.Errorf("Retry invoked callback %d times after cancellation", calls)
+			}
+		})
+	}
+}
+
 func TestCancelRetry(t *testing.T) {
 	t.Parallel()
 
