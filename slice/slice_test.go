@@ -1878,6 +1878,24 @@ func TestUniqueByConcurrent(t *testing.T) {
 	result := UniqueByConcurrent(nums, comparator, 4)
 
 	assert.Equal([]int{1, 2, 3, 4, 5, 6, 7}, result)
+
+	t.Run("duplicates by comparator in different chunks", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestUniqueByConcurrent_comparator")
+
+		words := []string{"a", "b", "A", "B", "c", "C", "B", "d"}
+		for _, numThreads := range []int{-1, 1, 2, 3, 4, 8, 20} {
+			assert.Equal([]string{"a", "b", "c", "d"}, UniqueByConcurrent(words, strings.EqualFold, numThreads))
+		}
+	})
+
+	t.Run("empty slice", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestUniqueByConcurrent_empty")
+
+		for _, numThreads := range []int{0, 1, 4} {
+			assert.Equal([]int{}, UniqueByConcurrent([]int{}, comparator, numThreads))
+			assert.Equal([]int{}, UniqueByConcurrent(nil, comparator, numThreads))
+		}
+	})
 }
 
 func TestMapConcurrent(t *testing.T) {

@@ -167,6 +167,10 @@ func FilterConcurrent[T any](slice []T, predicate func(index int, item T) bool, 
 // The comparator function should return true if the two elements are equal
 // Play: https://go.dev/play/p/wXZ7LcYRMGL
 func UniqueByConcurrent[T comparable](slice []T, comparator func(item T, other T) bool, numThreads int) []T {
+	if len(slice) == 0 {
+		return []T{}
+	}
+
 	if numThreads <= 0 {
 		numThreads = 1
 	} else if numThreads > len(slice) {
@@ -228,16 +232,22 @@ func UniqueByConcurrent[T comparable](slice []T, comparator func(item T, other T
 	}
 
 	result := []T{}
-	seen := make(map[T]bool)
 
 	for _, chunk := range results {
+		// Items of one chunk are already unique, compare them with the previous chunks only.
+		previous := result
 		for _, item := range chunk {
-			if !seen[item] {
-				seen[item] = true
+			seen := false
+			for _, r := range previous {
+				if comparator(item, r) {
+					seen = true
+					break
+				}
+			}
+			if !seen {
 				result = append(result, item)
 			}
 		}
-
 	}
 
 	return result
