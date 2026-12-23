@@ -235,16 +235,25 @@ func UniqueByConcurrent[T comparable](slice []T, comparator func(item T, other T
 
 	for _, chunk := range results {
 		// Items of one chunk are already unique, compare them with the previous chunks only.
-		previous := result
-		for _, item := range chunk {
-			seen := false
-			for _, r := range previous {
-				if comparator(item, r) {
-					seen = true
-					break
+		duplicated := make([]bool, len(chunk))
+		for i := range chunks {
+			wg.Add(1)
+			go func(start int, chunk, previous []T) {
+				defer wg.Done()
+				for j := start; j < len(chunk); j += len(chunks) {
+					for _, r := range previous {
+						if comparator(chunk[j], r) {
+							duplicated[j] = true
+							break
+						}
+					}
 				}
-			}
-			if !seen {
+			}(i, chunk, result)
+		}
+		wg.Wait()
+
+		for i, item := range chunk {
+			if !duplicated[i] {
 				result = append(result, item)
 			}
 		}
