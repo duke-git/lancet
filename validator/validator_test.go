@@ -949,6 +949,15 @@ func TestIsJWT(t *testing.T) {
 
 	assert.Equal(true, IsJWT("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibWVzc2FnZSI6IlB1dGluIGlzIGFic29sdXRlIHNoaXQiLCJpYXQiOjE1MTYyMzkwMjJ9.wkLWA5GtCpWdxNOrRse8yHZgORDgf8TpJp73WUQb910"))
 	assert.Equal(false, IsJWT("abc"))
+
+	// the header and the payload must hold something
+	assert.Equal(true, IsJWT("eyJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.c2ln"))
+	assert.Equal(false, IsJWT(".."))
+	assert.Equal(false, IsJWT(".eyJhIjoxfQ.c2ln"))
+	assert.Equal(false, IsJWT("eyJhbGciOiJIUzI1NiJ9..c2ln"))
+
+	// an unsecured JWT ("alg": "none") has an empty signature
+	assert.Equal(true, IsJWT("eyJhbGciOiJub25lIn0.eyJhIjoxfQ."))
 }
 
 func TestIsVisa(t *testing.T) {

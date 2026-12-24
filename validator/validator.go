@@ -569,8 +569,11 @@ func IsJWT(v string) bool {
 		return false
 	}
 
-	for _, s := range strings {
-		if !IsBase64URL(s) {
+	for i, s := range strings {
+		// IsBase64URL accepts an empty string, but the header and the payload
+		// are never empty. Only the signature is, in an unsecured JWT
+		// (RFC 7519, section 6).
+		if (s == "" && i < 2) || !IsBase64URL(s) {
 			return false
 		}
 	}
