@@ -2,6 +2,7 @@ package strutil
 
 import (
 	"testing"
+	"time"
 
 	"github.com/duke-git/lancet/v2/internal"
 )
@@ -1224,4 +1225,34 @@ func TestWordCountCJKBoundary(t *testing.T) {
 
 	// A boundary code point must be classified the same as its in-range neighbor.
 	assert.Equal(WordCount("a鿾b"), WordCount("a鿿b"))
+}
+
+func TestExtractContentEmptyDelimiters(t *testing.T) {
+	t.Parallel()
+	assert := internal.NewAssert(t, "TestExtractContentEmptyDelimiters")
+
+	tests := []struct {
+		name     string
+		input    string
+		start    string
+		end      string
+		expected []string
+	}{
+		{"both empty", "abc", "", "", []string{}},
+		{"both empty, empty input", "", "", "", []string{}},
+		{"empty start", "a|b|c", "", "|", []string{"a", "b"}},
+		{"empty end", "[a[b", "[", "", []string{"", ""}},
+	}
+
+	for _, tt := range tests {
+		done := make(chan []string, 1)
+		go func() { done <- ExtractContent(tt.input, tt.start, tt.end) }()
+
+		select {
+		case result := <-done:
+			assert.Equal(tt.expected, result)
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: ExtractContent did not return", tt.name)
+		}
+	}
 }
