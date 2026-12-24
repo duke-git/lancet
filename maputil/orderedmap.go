@@ -370,7 +370,7 @@ func (om *OrderedMap[K, V]) UnmarshalJSON(data []byte) error {
 	}
 
 	om.data = make(map[K]V)
-	om.order.Init()
+	om.order = list.New()
 	om.index = make(map[K]*list.Element)
 
 	for _, keyStr := range keys {
