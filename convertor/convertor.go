@@ -296,10 +296,21 @@ func MapToSlice[T any, K comparable, V any](aMap map[K]V, iteratee func(K, V) T)
 }
 
 // ColorHexToRGB convert hex color to rgb color.
+// It accepts the six-digit form ("#ff8800") and the three-digit shorthand ("#f80"),
+// with or without the leading "#". It returns 0, 0, 0 for a string that is not a hex color.
 // Play: https://go.dev/play/p/o7_ft-JCJBV
 func ColorHexToRGB(colorHex string) (red, green, blue int) {
 	colorHex = strings.TrimPrefix(colorHex, "#")
-	color64, err := strconv.ParseInt(colorHex, 16, 32)
+	// The shorthand form doubles each digit: "#f80" is "#ff8800".
+	if len(colorHex) == 3 {
+		colorHex = string([]byte{
+			colorHex[0], colorHex[0],
+			colorHex[1], colorHex[1],
+			colorHex[2], colorHex[2],
+		})
+	}
+	// ParseUint, as a color has no sign: ParseInt reads "-00001" as -1.
+	color64, err := strconv.ParseUint(colorHex, 16, 24)
 	if err != nil {
 		return
 	}
