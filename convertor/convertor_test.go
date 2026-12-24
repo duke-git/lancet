@@ -916,3 +916,36 @@ func TestToBigInt(t *testing.T) {
 		})
 	}
 }
+
+func TestColorHexToRGBForms(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestColorHexToRGBForms")
+
+	tests := []struct {
+		colorHex string
+		expected [3]int
+	}{
+		{"#ffffff", [3]int{255, 255, 255}},
+		{"#fff", [3]int{255, 255, 255}},
+		{"fff", [3]int{255, 255, 255}},
+		{"#f80", [3]int{255, 136, 0}},
+		{"#F80", [3]int{255, 136, 0}},
+		{"#036", [3]int{0, 51, 102}},
+		{"#000", [3]int{0, 0, 0}},
+		{"003366", [3]int{0, 51, 102}},
+
+		// not a color
+		{"", [3]int{0, 0, 0}},
+		{"#ggg", [3]int{0, 0, 0}},
+		{"#-00001", [3]int{0, 0, 0}},
+		{"#-1", [3]int{0, 0, 0}},
+		{"#+ff", [3]int{0, 0, 0}},
+		{"#ffffffff", [3]int{0, 0, 0}},
+	}
+
+	for _, tt := range tests {
+		r, g, b := ColorHexToRGB(tt.colorHex)
+		assert.Equal(tt.expected, [3]int{r, g, b})
+	}
+}
