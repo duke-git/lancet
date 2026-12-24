@@ -727,7 +727,22 @@ func zeroValue[T any]() T {
 // DeleteRange delete the element of slice from start index to end index（exclude).
 // Play: https://go.dev/play/p/945HwiNrnle
 func DeleteRange[T any](slice []T, start, end int) []T {
-	result := make([]T, 0, len(slice)-(end-start))
+	// Clamp the bounds to the slice, so out-of-range indexes do not panic.
+	size := len(slice)
+	if start < 0 {
+		start = 0
+	}
+	if start > size {
+		start = size
+	}
+	if end > size {
+		end = size
+	}
+	if end < start {
+		end = start
+	}
+
+	result := make([]T, 0, size-(end-start))
 
 	for i := 0; i < start; i++ {
 		result = append(result, slice[i])
