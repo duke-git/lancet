@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"math/big"
 	"reflect"
 	"strconv"
@@ -914,5 +915,44 @@ func TestToBigInt(t *testing.T) {
 
 			assert.Equal(tt.want, got)
 		})
+	}
+}
+
+func TestToIntOverflow(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestToIntOverflow")
+
+	fits := []struct {
+		value    any
+		expected int64
+	}{
+		{uint64(math.MaxInt64), math.MaxInt64},
+		{float64(-1 << 63), math.MinInt64},
+		{float64(1 << 62), 1 << 62},
+		{-1.9, -1},
+		{float32(1e10), 10000000000},
+	}
+	for _, tt := range fits {
+		actual, err := ToInt(tt.value)
+		assert.IsNil(err)
+		assert.Equal(tt.expected, actual)
+	}
+
+	overflows := []any{
+		uint64(math.MaxInt64) + 1,
+		uint64(math.MaxUint64),
+		float64(1 << 63),
+		1e19,
+		-1e19,
+		math.Inf(1),
+		math.Inf(-1),
+		math.NaN(),
+		float32(math.Inf(1)),
+	}
+	for _, value := range overflows {
+		actual, err := ToInt(value)
+		assert.IsNotNil(err)
+		assert.Equal(int64(0), actual)
 	}
 }
