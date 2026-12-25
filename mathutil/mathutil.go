@@ -414,17 +414,12 @@ func lcm[T constraints.Integer](a, b T) T {
 // Cos returns the cosine of the radian argument.
 // Play: https://go.dev/play/p/Sm89LoIfvFq
 func Cos(radian float64, precision ...int) float64 {
-	t := 1.0 / (2.0 * math.Pi)
-	radian *= t
-	radian -= 0.25 + math.Floor(radian+0.25)
-	radian *= 16.0 * (math.Abs(radian) - 0.5)
-	radian += 0.225 * radian * (math.Abs(radian) - 1.0)
-
+	n := 3
 	if len(precision) == 1 {
-		return TruncRound(radian, precision[0])
+		n = precision[0]
 	}
 
-	return TruncRound(radian, 3)
+	return RoundToFloat(math.Cos(radian), n)
 }
 
 // Sin returns the sine of the radian argument.
