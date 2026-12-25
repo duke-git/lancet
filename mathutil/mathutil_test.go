@@ -453,10 +453,12 @@ func TestCos(t *testing.T) {
 	assert := internal.NewAssert(t, "TestCos")
 
 	assert.EqualValues(1, Cos(0))
-	assert.EqualValues(-0.447, Cos(90))
+	assert.EqualValues(-0.448, Cos(90))
 	assert.EqualValues(-0.598, Cos(180))
 	assert.EqualValues(-1, Cos(math.Pi))
 	assert.EqualValues(0, Cos(math.Pi/2))
+	assert.EqualValues(0.540302, Cos(1, 6))
+	assert.EqualValues(-0.5, Cos(2*math.Pi/3, 6))
 }
 
 func TestSin(t *testing.T) {
@@ -469,6 +471,7 @@ func TestSin(t *testing.T) {
 	assert.EqualValues(-0.801, Sin(180))
 	assert.EqualValues(0, Sin(math.Pi))
 	assert.EqualValues(1, Sin(math.Pi/2))
+	assert.EqualValues(0.841471, Sin(1, 6))
 }
 
 func TestLog(t *testing.T) {
