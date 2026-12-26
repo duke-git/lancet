@@ -1036,7 +1036,8 @@ func Intersection[T comparable](slices ...[]T) []T {
 	return result
 }
 
-// SymmetricDifference oppoiste operation of intersection function.
+// SymmetricDifference returns the unique values that are not present in every
+// slice, in first-seen order. A single slice returns its unique values.
 // Play: https://go.dev/play/p/h42nJX5xMln
 func SymmetricDifference[T comparable](slices ...[]T) []T {
 	if len(slices) == 0 {
@@ -1048,21 +1049,29 @@ func SymmetricDifference[T comparable](slices ...[]T) []T {
 		return Unique(result)
 	}
 
-	result := make([]T, 0)
-
-	intersectSlice := Intersection(slices...)
-
-	for i := 0; i < len(slices); i++ {
-		slice := slices[i]
+	// next[v] is the first slice in which we have not seen v. Duplicates
+	// cannot advance it twice, and a value missing from a slice stays behind.
+	next := make(map[T]int)
+	for i, slice := range slices {
 		for _, v := range slice {
-			if !Contain(intersectSlice, v) {
-				result = append(result, v)
+			if next[v] == i {
+				next[v] = i + 1
 			}
 		}
-
 	}
 
-	return Unique(result)
+	// Skip values present in every slice. Mark emitted values the same way
+	// so only their first occurrence is kept, in input order.
+	result := make([]T, 0)
+	for _, slice := range slices {
+		for _, v := range slice {
+			if next[v] != len(slices) {
+				result = append(result, v)
+				next[v] = len(slices)
+			}
+		}
+	}
+	return result
 }
 
 // Reverse return slice of element order is reversed to the given slice.
