@@ -19,8 +19,10 @@ func splitIntoStrings(s string, upperCase bool) []string {
 			charType = 2
 		case isDigit(r):
 			charType = 3
-		default:
+		case unicode.IsLetter(r):
 			charType = 4
+		default:
+			charType = 5
 		}
 
 		if charType == lastCharType {
