@@ -459,6 +459,9 @@ func TestCos(t *testing.T) {
 	assert.EqualValues(0, Cos(math.Pi/2))
 	assert.EqualValues(0.540302, Cos(1, 6))
 	assert.EqualValues(-0.5, Cos(2*math.Pi/3, 6))
+
+	// EqualValues does not see the sign of a zero
+	assert.Equal(false, math.Signbit(Cos(3*math.Pi/2)))
 }
 
 func TestSin(t *testing.T) {
@@ -472,6 +475,12 @@ func TestSin(t *testing.T) {
 	assert.EqualValues(0, Sin(math.Pi))
 	assert.EqualValues(1, Sin(math.Pi/2))
 	assert.EqualValues(0.841471, Sin(1, 6))
+	assert.EqualValues(0.779688, Sin(1e16, 6))
+	assert.EqualValues(0.270025987383, Sin(-93.97435958634914, 12))
+
+	// EqualValues does not see the sign of a zero
+	assert.Equal(false, math.Signbit(Sin(2*math.Pi)))
+	assert.Equal(false, math.Signbit(Sin(-math.Pi)))
 }
 
 func TestLog(t *testing.T) {

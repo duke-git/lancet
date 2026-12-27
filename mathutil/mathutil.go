@@ -419,13 +419,19 @@ func Cos(radian float64, precision ...int) float64 {
 		n = precision[0]
 	}
 
-	return RoundToFloat(math.Cos(radian), n)
+	// adding 0 turns -0 into 0
+	return RoundToFloat(math.Cos(radian), n) + 0
 }
 
 // Sin returns the sine of the radian argument.
 // Play: https://go.dev/play/p/TWMQlMywDsP
 func Sin(radian float64, precision ...int) float64 {
-	return Cos((math.Pi/2)-radian, precision...)
+	n := 3
+	if len(precision) == 1 {
+		n = precision[0]
+	}
+
+	return RoundToFloat(math.Sin(radian), n) + 0
 }
 
 // Log returns the logarithm of base n.
