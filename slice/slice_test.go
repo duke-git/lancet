@@ -1403,6 +1403,84 @@ func TestSortByFieldAsc(t *testing.T) {
 	assert.Equal(studentsOfSortByAge, students)
 }
 
+func TestSortByFieldPointerAsc(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestSortByFieldPointerAsc")
+
+	type student struct {
+		name string
+		age int
+	}
+
+	students := []*student{
+		{"a", 10},
+		{"b", 15},
+		{"c", 5},
+		{"d", 6},
+	}
+	studentsOfSortByAge := []*student{
+		{"c", 5},
+		{"d", 6},
+		{"a", 10},
+		{"b", 15},
+	}
+
+	err := SortByField(students, "age")
+	assert.IsNil(err)
+
+	assert.Equal(studentsOfSortByAge, students)
+}
+
+func TestSortByFieldPointerDesc(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestSortByFieldPointerDesc")
+
+	type student struct {
+		name string
+		age int
+	}
+
+	students := []*student{
+		{"a", 10},
+		{"b", 15},
+		{"c", 5},
+		{"d", 6},
+	}
+	studentsOfSortByAge := []*student{
+		{"b", 15},
+		{"a", 10},
+		{"d", 6},
+		{"c", 5},
+	}
+
+	err := SortByField(students, "age", "desc")
+	assert.IsNil(err)
+
+	assert.Equal(studentsOfSortByAge, students)
+}
+
+func TestSortByFieldNilPointer(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestSortByFieldNilPointer")
+
+	type student struct {
+		name string
+		age int
+	}
+
+	students := []*student{
+		{"a", 10},
+		nil,
+		{"c", 5},
+	}
+
+	err := SortByField(students, "age")
+	assert.Equal(true, err != nil)
+}
+
 func TestWithout(t *testing.T) {
 	t.Parallel()
 
