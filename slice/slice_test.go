@@ -857,6 +857,34 @@ func TestDeleteRange(t *testing.T) {
 	assert.Equal([]int{4, 5}, DeleteRange(arr, 0, 3))
 }
 
+func TestDeleteRangeInvalidBounds(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestDeleteRangeInvalidBounds")
+
+	arr := []int{1, 2, 3, 4, 5}
+
+	// A negative end deletes nothing instead of panicking.
+	assert.Equal([]int{1, 2, 3, 4, 5}, DeleteRange(arr, 1, -1))
+	assert.Equal([]int{1, 2, 3, 4, 5}, DeleteRange(arr, -1, -1))
+
+	// A negative start is treated as 0.
+	assert.Equal([]int{3, 4, 5}, DeleteRange(arr, -1, 2))
+
+	// An end past the last element deletes up to the end of the slice.
+	assert.Equal([]int{1, 2, 3, 4}, DeleteRange(arr, 4, 9))
+	assert.Equal([]int{}, DeleteRange(arr, 0, 10))
+
+	// A start past the last element deletes nothing.
+	assert.Equal([]int{1, 2, 3, 4, 5}, DeleteRange(arr, 6, 7))
+
+	// A start after the end deletes nothing.
+	assert.Equal([]int{1, 2, 3, 4, 5}, DeleteRange(arr, 2, 1))
+
+	// The input slice is not modified.
+	assert.Equal([]int{1, 2, 3, 4, 5}, arr)
+}
+
 func TestDrop(t *testing.T) {
 	t.Parallel()
 
