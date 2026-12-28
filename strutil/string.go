@@ -781,9 +781,16 @@ func RegexMatchAllGroups(pattern, str string) [][]string {
 }
 
 // ExtractContent extracts the content between the start and end strings in the source string.
+// It returns an empty slice when start and end are both empty.
 // Play: https://go.dev/play/p/Ay9UIk7Rum9
 func ExtractContent(str, start, end string) []string {
 	result := []string{}
+
+	// With both delimiters empty every cut succeeds without consuming any
+	// of str, so the loop below would never end.
+	if start == "" && end == "" {
+		return result
+	}
 
 	for {
 		if _, after, ok := strings.Cut(str, start); ok {
