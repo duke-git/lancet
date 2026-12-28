@@ -858,8 +858,13 @@ func ReadFile(path string) (reader io.ReadCloser, closeFn func(), err error) {
 // appendToExistingFile: If true, data will be appended to the file if it exists.
 // delimiter: Delimiter to use in the CSV file.
 // headers: order of the csv column headers, needs to be consistent with the key of the map.
+// When both records and headers are omitted, no CSV rows are written.
 func WriteMapsToCsv(filepath string, records []map[string]any, appendToExistingFile bool, delimiter rune,
 	headers ...[]string) error {
+	if len(records) == 0 && len(headers) == 0 {
+		return WriteCsvFile(filepath, nil, appendToExistingFile, delimiter)
+	}
+
 	for _, record := range records {
 		for _, value := range record {
 			if !isCsvSupportedType(value) {
