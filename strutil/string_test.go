@@ -25,6 +25,7 @@ func TestCamelCase(t *testing.T) {
 		{"Foo-#1😄$_%^&*(1bar", "foo11Bar"},
 		{"Привет Мир", "приветМир"},
 		{"Köln Straße", "kölnStraße"},
+		{"user_姓名", "user姓名"},
 	}
 
 	for _, tt := range tests {
@@ -51,6 +52,7 @@ func TestUpperCamelCase(t *testing.T) {
 		{"Foo-#1😄$_%^&*(1bar", "Foo11Bar"},
 		{"Привет Мир", "ПриветМир"},
 		{"Köln Straße", "KölnStraße"},
+		{"订单-状态", "订单状态"},
 	}
 
 	for _, tt := range tests {
@@ -105,6 +107,7 @@ func TestKebabCase(t *testing.T) {
 		{"Foo-#1😄$_%^&*(1bar", "foo-1-1-bar"},
 		{"Привет Мир", "привет-мир"},
 		{"Köln Straße", "köln-straße"},
+		{"用户 姓名", "用户-姓名"},
 	}
 
 	for _, tt := range tests {
@@ -135,6 +138,7 @@ func TestUpperKebabCase(t *testing.T) {
 		{"Foo-#1😄$_%^&*(1bar", "FOO-1-1-BAR"},
 		{"Привет Мир", "ПРИВЕТ-МИР"},
 		{"Köln Straße", "KÖLN-STRAßE"},
+		{"user_姓名", "USER-姓名"},
 	}
 
 	for _, tt := range tests {
@@ -165,6 +169,7 @@ func TestSnakeCase(t *testing.T) {
 		{"Foo-#1😄$_%^&*(1bar", "foo_1_1_bar"},
 		{"Привет Мир", "привет_мир"},
 		{"Köln Straße", "köln_straße"},
+		{"订单-状态", "订单_状态"},
 	}
 
 	for _, tt := range tests {
@@ -195,6 +200,7 @@ func TestUpperSnakeCase(t *testing.T) {
 		{"Foo-#1😄$_%^&*(1bar", "FOO_1_1_BAR"},
 		{"Привет Мир", "ПРИВЕТ_МИР"},
 		{"Köln Straße", "KÖLN_STRAßE"},
+		{"__用户_ID__", "用户_ID"},
 	}
 
 	for _, tt := range tests {
