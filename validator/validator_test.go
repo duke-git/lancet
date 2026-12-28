@@ -331,6 +331,11 @@ func TestIsPort(t *testing.T) {
 		{"", false},
 		{"-1", false},
 		{"65536", false},
+		{"0", false},
+		{"+80", false},
+		{"+1", false},
+		{"-0", false},
+		{"080", true},
 	}
 
 	for _, tt := range tests {
@@ -1116,4 +1121,14 @@ func TestIsChineseHMPassport(t *testing.T) {
 	for _, tt := range tests {
 		assert.Equal(tt.expected, IsChineseHMPassport(tt.input))
 	}
+}
+
+func TestIsIpPortRejectsSignedPort(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestIsIpPortRejectsSignedPort")
+
+	assert.Equal(true, IsIpPort("127.0.0.1:80"))
+	assert.Equal(false, IsIpPort("127.0.0.1:+80"))
+	assert.Equal(false, IsIpPort("[::1]:+80"))
 }

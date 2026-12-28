@@ -264,6 +264,12 @@ func IsIpV6(ipstr string) bool {
 // IsPort check if the string is a valid net port.
 // Play:
 func IsPort(str string) bool {
+	// strconv.ParseInt accepts a leading sign, and a port number has none.
+	for _, c := range str {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
 	if i, err := strconv.ParseInt(str, 10, 64); err == nil && i > 0 && i < 65536 {
 		return true
 	}
