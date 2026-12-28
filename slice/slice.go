@@ -197,21 +197,7 @@ func DifferenceBy[T comparable](slice []T, comparedSlice []T, iteratee func(inde
 // The comparator is invoked with two arguments: (arrVal, othVal).
 // Play: https://go.dev/play/p/v2U2deugKuV
 func DifferenceWith[T any](slice []T, comparedSlice []T, comparator func(item1, item2 T) bool) []T {
-	getIndex := func(arr []T, item T, comparison func(v1, v2 T) bool) int {
-		for i, v := range arr {
-			if comparison(item, v) {
-				return i
-			}
-		}
-		return -1
-	}
-
 	result := make([]T, 0, len(slice))
-
-	comparedMap := make(map[int]T, len(comparedSlice))
-	for _, v := range comparedSlice {
-		comparedMap[getIndex(comparedSlice, v, comparator)] = v
-	}
 
 	for _, v := range slice {
 		found := false
