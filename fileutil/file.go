@@ -817,7 +817,8 @@ func WriteBytesToFile(filepath string, content []byte) error {
 	return err
 }
 
-// ReadFile get file reader by a url or a local file
+// ReadFile get file reader by a url or a local file.
+// For a url, it returns an error (and closes the response body) if the response status is not 2xx.
 // Play: https://go.dev/play/p/uNep3Tr8fqF
 func ReadFile(path string) (reader io.ReadCloser, closeFn func(), err error) {
 	switch {
@@ -825,6 +826,10 @@ func ReadFile(path string) (reader io.ReadCloser, closeFn func(), err error) {
 		resp, err := http.Get(path)
 		if err != nil {
 			return nil, func() {}, err
+		}
+		if resp.StatusCode < 200 || resp.StatusCode > 299 {
+			resp.Body.Close()
+			return nil, func() {}, fmt.Errorf("unexpected HTTP status: %s", resp.Status)
 		}
 		return resp.Body, func() { resp.Body.Close() }, nil
 	case IsExist(path):
