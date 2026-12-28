@@ -1198,7 +1198,8 @@ func SortByField[T any](slice []T, field string, sortType ...string) error {
 	sv := sliceValue(slice)
 	t := sv.Type().Elem()
 
-	if t.Kind() == reflect.Ptr {
+	isPtr := t.Kind() == reflect.Ptr
+	if isPtr {
 		t = t.Elem()
 	}
 	if t.Kind() != reflect.Struct {
@@ -1248,10 +1249,18 @@ func SortByField[T any](slice []T, field string, sortType ...string) error {
 		return fmt.Errorf("field type %s not supported", sf.Type)
 	}
 
+	if isPtr {
+		for i := 0; i < sv.Len(); i++ {
+			if sv.Index(i).IsNil() {
+				return fmt.Errorf("slice element at index %d is nil", i)
+			}
+		}
+	}
+
 	sort.Slice(slice, func(i, j int) bool {
 		a := sv.Index(i)
 		b := sv.Index(j)
-		if t.Kind() == reflect.Ptr {
+		if isPtr {
 			a = a.Elem()
 			b = b.Elem()
 		}
