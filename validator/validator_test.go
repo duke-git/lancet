@@ -505,6 +505,18 @@ func TestIsEmail(t *testing.T) {
 	assert.Equal(false, IsEmail("a.b@@com"))
 	assert.Equal(false, IsEmail("a.b@com"))
 	assert.Equal(false, IsEmail("test@example"))
+
+	// dots and hyphens in the wrong place
+	assert.Equal(false, IsEmail(".abc@xyz.com"))
+	assert.Equal(false, IsEmail("abc.@xyz.com"))
+	assert.Equal(false, IsEmail("a..bc@xyz.com"))
+	assert.Equal(false, IsEmail("abc@xyz..com"))
+	assert.Equal(false, IsEmail("abc@.xyz.com"))
+	assert.Equal(false, IsEmail("abc@-xyz.com"))
+	assert.Equal(false, IsEmail("abc@xyz-.com"))
+
+	assert.Equal(true, IsEmail("first.last+tag@sub.example-mail.com"))
+	assert.Equal(true, IsEmail("a-b_c%d@x-y.io"))
 }
 
 func TestContainChinese(t *testing.T) {
