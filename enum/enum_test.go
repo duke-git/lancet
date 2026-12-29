@@ -4,6 +4,8 @@
 package enum
 
 import (
+	"encoding/json"
+	"math"
 	"testing"
 
 	"github.com/duke-git/lancet/v2/internal"
@@ -58,6 +60,58 @@ func TestItem_MarshalJSON(t *testing.T) {
 	assert.IsNil(err)
 	assert.Equal(item.Value(), unmarshaledItem.Value())
 	assert.Equal(item.Name(), unmarshaledItem.Name())
+}
+
+type level string
+
+type toggle bool
+
+func checkJSONRoundTrip[T comparable](t *testing.T, value T) {
+	t.Helper()
+
+	data, err := json.Marshal(NewItem(value, "name"))
+	if err != nil {
+		t.Fatalf("marshal %v: %v", value, err)
+	}
+
+	var got Item[T]
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatalf("unmarshal %s: %v", data, err)
+	}
+	if got.Value() != value || got.Name() != "name" {
+		t.Fatalf("unmarshal %s: got value %v, name %q", data, got.Value(), got.Name())
+	}
+}
+
+func TestItem_JSONRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	checkJSONRoundTrip(t, Active)
+	checkJSONRoundTrip(t, "high")
+	checkJSONRoundTrip(t, level("high"))
+	checkJSONRoundTrip(t, true)
+	checkJSONRoundTrip(t, toggle(true))
+	checkJSONRoundTrip(t, 1.5)
+	checkJSONRoundTrip(t, int64(math.MaxInt64))
+	checkJSONRoundTrip(t, uint64(math.MaxUint64))
+}
+
+func TestItem_UnmarshalJSON_InvalidValue(t *testing.T) {
+	t.Parallel()
+	assert := internal.NewAssert(t, "TestItem_UnmarshalJSON_InvalidValue")
+
+	item := NewItem(int8(1), "one")
+	for _, data := range []string{
+		`{"name":"a"}`,
+		`{"value":null,"name":"a"}`,
+		`{"value":"1","name":"a"}`,
+		`{"value":1.7,"name":"a"}`,
+		`{"value":300,"name":"a"}`,
+	} {
+		assert.IsNotNil(json.Unmarshal([]byte(data), item))
+		assert.Equal(int8(1), item.Value())
+		assert.Equal("one", item.Name())
+	}
 }
 
 func TestRegistry_AddAndGet(t *testing.T) {
