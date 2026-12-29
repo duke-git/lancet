@@ -133,6 +133,37 @@ func TestFanIn(t *testing.T) {
 	assert.Equal(1, 1)
 }
 
+func TestFanIn_cancelWithIdleSource(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	c := NewChannel[int]()
+	idle := make(chan int)
+	defer close(idle)
+	out := c.FanIn(ctx, c.Generate(ctx, 42), idle)
+
+	select {
+	case v, ok := <-out:
+		if !ok || v != 42 {
+			t.Fatalf("expected 42, got %d (ok=%v)", v, ok)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for the active source")
+	}
+
+	cancel()
+	select {
+	case _, ok := <-out:
+		if ok {
+			t.Fatal("expected FanIn output to be closed")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("FanIn output stayed open after cancellation")
+	}
+}
+
 func TestOr(t *testing.T) {
 	t.Parallel()
 	assert := internal.NewAssert(t, "TestOr")
