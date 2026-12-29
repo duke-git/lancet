@@ -1205,6 +1205,32 @@ func TestSymmetricDifference(t *testing.T) {
 	assert.Equal([]int{1, 2, 3}, SymmetricDifference(s1))
 	assert.Equal([]int{3, 4}, SymmetricDifference(s1, s2))
 	assert.Equal([]int{3, 4, 5}, SymmetricDifference(s1, s2, s3))
+
+	assert.Equal([]int{}, SymmetricDifference([]int(nil), []int(nil)))
+	assert.Equal([]int{}, SymmetricDifference(s1, s1))
+	assert.Equal([]int{1, 2}, SymmetricDifference([]int{}, []int{1, 2, 1}))
+	assert.Equal([]int{3, 1, 4}, SymmetricDifference([]int{3, 2, 3, 1}, []int{2, 2, 4, 4}))
+	assert.Equal([]string{"a", "c"}, SymmetricDifference([]string{"a", "b", "b"}, []string{"b", "c", "c"}))
+
+	// Only 2 appears in all three slices. A repeated 3 cannot make up for
+	// its absence from the middle slice.
+	assert.Equal([]int{3, 1, 4}, SymmetricDifference([]int{3, 2, 3}, []int{1, 2}, []int{3, 2, 4, 1}))
+}
+
+func BenchmarkSymmetricDifference(b *testing.B) {
+	for _, size := range []int{100, 1000, 10000} {
+		b.Run(strconv.Itoa(size), func(b *testing.B) {
+			left, right := make([]int, size), make([]int, size)
+			for i := range left {
+				left[i] = i
+				right[i] = i + size/2
+			}
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				SymmetricDifference(left, right)
+			}
+		})
+	}
 }
 
 func TestReverse(t *testing.T) {
