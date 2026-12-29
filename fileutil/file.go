@@ -937,7 +937,7 @@ func ChunkRead(file *os.File, offset int64, size int, bufPool *sync.Pool) ([]str
 	return chunkRead(file, offset, size, bufPool, false)
 }
 
-func chunkRead(file *os.File, offset int64, size int, bufPool *sync.Pool, completeLines bool) ([]string, error) {
+func chunkRead(file io.ReaderAt, offset int64, size int, bufPool *sync.Pool, completeLines bool) ([]string, error) {
 	buf := bufPool.Get().([]byte)[:size]
 	defer func() { bufPool.Put(buf) }()
 
@@ -991,22 +991,30 @@ func chunkRead(file *os.File, offset int64, size int, bufPool *sync.Pool, comple
 
 // ParallelChunkRead reads the file in parallel and sends chunks of complete lines to the specified channel.
 // A line spanning multiple chunks is sent once, by the chunk where it starts.
+// ParallelChunkRead closes linesCh before returning, including on error.
+// If a read fails, callers may already have received some complete lines.
 // filePath 文件路径
 // chunkSizeMB 分块的大小（单位MB，设置为0时使用默认100MB）,设置过大反而不利，视情调整
 // maxGoroutine 并发读取分块的数量，设置为0时使用CPU核心数
 // linesCh用于接收返回结果的通道。
 // Play: https://go.dev/play/p/teMXnCsdSEw
 func ParallelChunkRead(filePath string, linesCh chan<- []string, chunkSizeMB, maxGoroutine int) error {
+	if linesCh == nil {
+		return errors.New("linesCh must not be nil")
+	}
+	defer close(linesCh)
+
+	const mb = 1024 * 1024
+	if chunkSizeMB < 0 || chunkSizeMB > math.MaxInt/mb {
+		return fmt.Errorf("invalid chunk size in MB: %d", chunkSizeMB)
+	}
+	if maxGoroutine < 0 {
+		return fmt.Errorf("invalid worker count: %d", maxGoroutine)
+	}
 	if chunkSizeMB == 0 {
 		chunkSizeMB = 100
 	}
-	chunkSize := chunkSizeMB * 1024 * 1024
-	// 内存复用
-	bufPool := sync.Pool{
-		New: func() interface{} {
-			return make([]byte, 0, chunkSize)
-		},
-	}
+	chunkSize := chunkSizeMB * mb
 
 	if maxGoroutine == 0 {
 		maxGoroutine = runtime.NumCPU() // 设置为0时使用CPU核心数
@@ -1023,36 +1031,63 @@ func ParallelChunkRead(filePath string, linesCh chan<- []string, chunkSizeMB, ma
 	if err != nil {
 		return err
 	}
+	if info.IsDir() {
+		return fmt.Errorf("%s is a directory", filePath)
+	}
 
-	wg := sync.WaitGroup{}
-	chunkOffsetCh := make(chan int64, maxGoroutine)
+	return readChunks(f, info.Size(), linesCh, chunkSize, maxGoroutine)
+}
 
-	// 分配工作
-	go func() {
-		for i := int64(0); i < info.Size(); i += int64(chunkSize) {
-			chunkOffsetCh <- i
-		}
-		close(chunkOffsetCh)
-	}()
+func readChunks(f io.ReaderAt, size int64, linesCh chan<- []string, chunkSize, workers int) error {
+	// 内存复用
+	bufPool := sync.Pool{
+		New: func() interface{} {
+			return make([]byte, 0, chunkSize)
+		},
+	}
+
+	var wg sync.WaitGroup
+	var once sync.Once
+	var readErr error
+	done := make(chan struct{})
+	chunkOffsetCh := make(chan int64, workers)
 
 	// 启动工作协程
-	for i := 0; i < maxGoroutine; i++ {
+	for i := 0; i < workers; i++ {
 		wg.Add(1)
 		go func() {
-			for chunkOffset := range chunkOffsetCh {
-				chunk, err := chunkRead(f, chunkOffset, chunkSize, &bufPool, true)
-				if err == nil && len(chunk) > 0 {
-					linesCh <- chunk
+			defer wg.Done()
+			for offset := range chunkOffsetCh {
+				chunk, err := chunkRead(f, offset, chunkSize, &bufPool, true)
+				if err != nil {
+					once.Do(func() {
+						readErr = err
+						close(done)
+					})
+					return
 				}
-
+				if len(chunk) == 0 {
+					continue
+				}
+				select {
+				case linesCh <- chunk:
+				case <-done:
+					return
+				}
 			}
-			wg.Done()
 		}()
 	}
 
-	// 等待所有解析完成后关闭行通道
+	// Stop scheduling offsets if the workers exit on a read error.
+dispatch:
+	for offset := int64(0); offset < size; offset += int64(chunkSize) {
+		select {
+		case chunkOffsetCh <- offset:
+		case <-done:
+			break dispatch
+		}
+	}
+	close(chunkOffsetCh)
 	wg.Wait()
-	close(linesCh)
-
-	return nil
+	return readErr
 }

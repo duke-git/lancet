@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"runtime"
 	"sync"
 )
 
@@ -487,15 +486,13 @@ func ExampleChunkRead() {
 }
 
 func ExampleParallelChunkRead() {
-	const mb = 1024 * 1024
-	const defaultChunkSizeMB = 100 // 默认值
-
-	numParsers := runtime.NumCPU()
-
-	linesCh := make(chan []string, numParsers)
+	linesCh := make(chan []string)
+	errCh := make(chan error, 1)
 	filePath := "./testdata/test1.csv"
 
-	go ParallelChunkRead(filePath, linesCh, defaultChunkSizeMB, numParsers)
+	go func() {
+		errCh <- ParallelChunkRead(filePath, linesCh, 0, 0)
+	}()
 
 	var totalLines int
 	for lines := range linesCh {
@@ -506,6 +503,10 @@ func ExampleParallelChunkRead() {
 		}
 	}
 
+	if err := <-errCh; err != nil {
+		fmt.Println(err)
+		return
+	}
 	fmt.Println(totalLines)
 
 	// Output:

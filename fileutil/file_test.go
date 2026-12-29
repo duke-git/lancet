@@ -3,6 +3,7 @@ package fileutil
 import (
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/duke-git/lancet/v2/internal"
 )
@@ -810,6 +812,77 @@ func TestParallelChunkReadPreservesCompleteLines(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestParallelChunkReadErrors(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "input")
+	if err := os.WriteFile(path, []byte("line\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name        string
+		path        string
+		chunkSizeMB int
+		workers     int
+	}{
+		{"missing file", filepath.Join(dir, "missing"), 1, 2},
+		{"directory", dir, 1, 2},
+		{"negative chunk size", path, -1, 2},
+		{"chunk size overflow", path, math.MaxInt/(1024*1024) + 1, 2},
+		{"negative workers", path, 1, -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lines := make(chan []string, 1)
+			result := make(chan error, 1)
+			go func() { result <- ParallelChunkRead(tc.path, lines, tc.chunkSizeMB, tc.workers) }()
+			select {
+			case err := <-result:
+				if err == nil {
+					t.Error("expected an error")
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("ParallelChunkRead did not return")
+			}
+			select {
+			case _, ok := <-lines:
+				if ok {
+					t.Error("unexpected lines on failure")
+				}
+			default:
+				t.Error("channel still open after ParallelChunkRead returned")
+			}
+		})
+	}
+
+	if err := ParallelChunkRead(dir, nil, 1, 1); err == nil {
+		t.Error("expected an error for a nil output channel")
+	}
+}
+
+type failingChunkReader struct{}
+
+func (failingChunkReader) ReadAt(p []byte, off int64) (int, error) {
+	if off == 0 {
+		return copy(p, "a\n"), nil
+	}
+	return 0, io.ErrUnexpectedEOF
+}
+
+func TestReadChunksWorkerError(t *testing.T) {
+	// The first worker has a complete line but no receiver. A later read
+	// failure must unblock both that send and the offset producer.
+	lines := make(chan []string)
+	result := make(chan error, 1)
+	go func() { result <- readChunks(failingChunkReader{}, 64, lines, 2, 4) }()
+	select {
+	case err := <-result:
+		if err != io.ErrUnexpectedEOF {
+			t.Errorf("expected the worker's read error, got %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("readChunks did not stop after a worker error")
 	}
 }
 
