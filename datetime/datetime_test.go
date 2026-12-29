@@ -654,6 +654,37 @@ func TestEndOfMonth(t *testing.T) {
 	assert.Equal(expected, actual)
 }
 
+func TestMonthBoundariesSkippedMidnight(t *testing.T) {
+	for _, tc := range []struct {
+		zone         string
+		year         int
+		month        time.Month
+		hour, minute int
+	}{
+		{"America/Asuncion", 2017, time.October, 1, 0},
+		{"Africa/Cairo", 2014, time.August, 1, 0},
+		{"Asia/Kathmandu", 1986, time.January, 0, 15},
+	} {
+		loc, err := time.LoadLocation(tc.zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mid := time.Date(tc.year, tc.month, 15, 12, 0, 0, 0, loc)
+		first := time.Date(tc.year, tc.month, 1, tc.hour, tc.minute, 0, 0, loc)
+		next := time.Date(tc.year, tc.month+1, 1, 0, 0, 0, 0, loc)
+		if got := BeginOfMonth(mid); got != first {
+			t.Errorf("BeginOfMonth(%v) = %v, want %v", mid, got, first)
+		}
+		prev := mid.AddDate(0, -1, 0)
+		if got, want := EndOfMonth(prev), first.Add(-time.Nanosecond); got != want {
+			t.Errorf("EndOfMonth(%v) = %v, want %v", prev, got, want)
+		}
+		if got, want := EndOfMonth(mid), next.Add(-time.Nanosecond); got != want {
+			t.Errorf("EndOfMonth(%v) = %v, want %v", mid, got, want)
+		}
+	}
+}
+
 func TestBeginOfYear(t *testing.T) {
 	t.Parallel()
 
