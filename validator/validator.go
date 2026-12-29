@@ -244,21 +244,16 @@ func IsIpPort(str string) bool {
 // IsIpV4 check if the string is a ipv4 address.
 // Play: https://go.dev/play/p/zBGT99EjaIu
 func IsIpV4(ipstr string) bool {
-	ip := net.ParseIP(ipstr)
-	if ip == nil {
-		return false
-	}
-	return ip.To4() != nil
+	// net.ParseIP reads a string with a ':' as IPv6, and an IPv4-mapped
+	// IPv6 address such as "::ffff:1.2.3.4" also passes ip.To4(), so check
+	// the text form too.
+	return net.ParseIP(ipstr) != nil && !strings.Contains(ipstr, ":")
 }
 
 // IsIpV6 check if the string is a ipv6 address.
 // Play: https://go.dev/play/p/AHA0r0AzIdC
 func IsIpV6(ipstr string) bool {
-	ip := net.ParseIP(ipstr)
-	if ip == nil {
-		return false
-	}
-	return ip.To4() == nil && len(ip) == net.IPv6len
+	return net.ParseIP(ipstr) != nil && strings.Contains(ipstr, ":")
 }
 
 // IsPort check if the string is a valid net port.
