@@ -71,6 +71,14 @@ func TestPercent(t *testing.T) {
 	assert.EqualValues(50, Percent(1, 2, 2))
 	assert.EqualValues(33.33, Percent(0.1, 0.3, 2))
 	assert.EqualValues(-7.42, Percent(-30305, 408420, 2))
+	assert.EqualValues(1.01, Percent(1.005, 100, 2))
+
+	// val / total * 100 in floats lands just below the half
+	assert.EqualValues(0.5, Percent(9, 2000, 1))
+	assert.EqualValues(1.9, Percent(37, 2000, 1))
+	assert.EqualValues(58, Percent(23, 40, 0))
+	assert.EqualValues(-0.5, Percent(-9, 2000, 1))
+	assert.EqualValues(0, Percent(1, 0, 2))
 }
 
 func TestIntegerRoundingScale(t *testing.T) {
@@ -97,6 +105,23 @@ func TestRoundToFloat(t *testing.T) {
 	assert.Equal(0.13, RoundToFloat(0.125, 2))
 	assert.Equal(0.125, RoundToFloat(0.125, 3))
 	assert.Equal(33.33, RoundToFloat(33.33333, 2))
+
+	// values whose binary form is just below the halfway point
+	assert.Equal(1.01, RoundToFloat(1.005, 2))
+	assert.Equal(0.29, RoundToFloat(0.285, 2))
+	assert.Equal(4.4, RoundToFloat(4.35, 1))
+	assert.Equal(-1.01, RoundToFloat(-1.005, 2))
+	assert.Equal(0.29, RoundToFloat(float32(0.285), 2))
+
+	// halves round away from zero
+	assert.Equal(float64(3), RoundToFloat(2.5, 0))
+	assert.Equal(float64(-3), RoundToFloat(-2.5, 0))
+	assert.Equal(float64(-150), RoundToFloat(-149, -1))
+
+	// a large n keeps the value instead of overflowing to NaN
+	assert.Equal(1.23, RoundToFloat(1.23, 400))
+	assert.Equal(true, math.IsNaN(RoundToFloat(math.NaN(), 2)))
+	assert.Equal(math.Inf(-1), RoundToFloat(math.Inf(-1), 2))
 }
 
 func TestRoundToString(t *testing.T) {
@@ -111,6 +136,10 @@ func TestRoundToString(t *testing.T) {
 	assert.Equal("0.125", RoundToString(0.125, 3))
 	assert.Equal("54.321", RoundToString(54.321, 3))
 	assert.Equal("17.000", RoundToString(17, 3))
+	assert.Equal("1.01", RoundToString(1.005, 2))
+	assert.Equal("0.29", RoundToString(0.285, 2))
+	assert.Equal("-1.01", RoundToString(-1.005, 2))
+	assert.Equal("2.68", RoundToString(2.675, 2))
 }
 
 func TestTruncRound(t *testing.T) {

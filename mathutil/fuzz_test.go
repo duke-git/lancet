@@ -97,6 +97,45 @@ func FuzzFloorCeilToFloat(f *testing.F) {
 	})
 }
 
+func FuzzRoundToFloat(f *testing.F) {
+	f.Add(1.005, 2)
+	f.Add(0.285, 2)
+	f.Add(-2.5, 0)
+	f.Add(149.0, -1)
+	f.Add(1.23, 12)
+	f.Add(1e300, 2)
+	f.Add(5e-324, 8)
+	f.Add(math.Inf(1), 2)
+	f.Add(math.NaN(), 2)
+
+	f.Fuzz(func(t *testing.T, x float64, n int) {
+		n = fuzzPrecision(n)
+		got := RoundToFloat(x, n)
+
+		if math.IsNaN(x) || math.IsInf(x, 0) {
+			if !(math.IsNaN(x) && math.IsNaN(got)) && got != x {
+				t.Fatalf("RoundToFloat(%v, %d) = %v, want %v", x, n, got, x)
+			}
+			return
+		}
+
+		// the result is the floor or the ceil at the same precision
+		if floor, ceil := FloorToFloat(x, n), CeilToFloat(x, n); got != floor && got != ceil {
+			t.Fatalf("RoundToFloat(%v, %d) = %v, want %v or %v", x, n, got, floor, ceil)
+		}
+
+		// rounding again to the same precision is a no-op
+		if again := RoundToFloat(got, n); again != got {
+			t.Fatalf("RoundToFloat(RoundToFloat(%v, %d), %d) = %v, want %v", x, n, n, again, got)
+		}
+
+		// halves round away from zero, so the result is symmetric
+		if neg := RoundToFloat(-x, n); neg != -got {
+			t.Fatalf("RoundToFloat(%v, %d) = %v, want %v", -x, n, neg, -got)
+		}
+	})
+}
+
 func FuzzFloorCeilToFloat32(f *testing.F) {
 	f.Add(float32(0.29), 2)
 	f.Add(float32(4.35), 2)
