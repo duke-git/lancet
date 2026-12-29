@@ -203,6 +203,38 @@ func TestCopyOnWriteList_Sort(t *testing.T) {
 	assert.Equal([]int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, list.getList())
 }
 
+func TestCopyOnWriteList_MergeKeepsSharedStorage(t *testing.T) {
+	assert := internal.NewAssert(t, "CopyOnWriteList_MergeKeepsSharedStorage")
+
+	backing := make([]int, 2, 4)
+	backing[0], backing[1] = 1, 2
+	list1 := NewCopyOnWriteList(backing)
+	list2 := NewCopyOnWriteList(backing)
+
+	list1.Merge([]int{3})
+	list2.Merge([]int{4})
+
+	assert.Equal([]int{1, 2, 3}, list1.getList())
+	assert.Equal([]int{1, 2, 4}, list2.getList())
+	assert.Equal([]int{1, 2, 0, 0}, backing[:4])
+}
+
+func TestCopyOnWriteList_SortKeepsPreviousElements(t *testing.T) {
+	assert := internal.NewAssert(t, "CopyOnWriteList_SortKeepsPreviousElements")
+
+	data := []int{3, 1, 2}
+	list := NewCopyOnWriteList(data)
+	first := list.Get(0)
+
+	list.Sort(func(i, j int) bool {
+		return i < j
+	})
+
+	assert.Equal([]int{1, 2, 3}, list.getList())
+	assert.Equal([]int{3, 1, 2}, data)
+	assert.Equal(3, *first)
+}
+
 func TestCopyOnWriteList_IndexOf(t *testing.T) {
 	list := NewCopyOnWriteList([]int{1, 3, 5, 7, 9, 2, 4, 6, 8, 10})
 	assert := internal.NewAssert(t, "CopyOnWriteList_IndexOf")
