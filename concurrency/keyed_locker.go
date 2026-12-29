@@ -47,6 +47,8 @@ func (l *KeyedLocker[K]) Do(ctx context.Context, key K, fn func()) error {
 
 		select {
 		case <-ctx.Done():
+			// done stays open: fn did not run, so the caller must get ctx.Err().
+			return
 		default:
 			fn()
 		}
@@ -127,6 +129,8 @@ func (l *RWKeyedLocker[K]) RLock(ctx context.Context, key K, fn func()) error {
 
 		select {
 		case <-ctx.Done():
+			// done stays open: fn did not run, so the caller must get ctx.Err().
+			return
 		default:
 			fn()
 		}
@@ -158,6 +162,8 @@ func (l *RWKeyedLocker[K]) Lock(ctx context.Context, key K, fn func()) error {
 
 		select {
 		case <-ctx.Done():
+			// done stays open: fn did not run, so the caller must get ctx.Err().
+			return
 		default:
 			fn()
 		}

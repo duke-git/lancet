@@ -205,6 +205,48 @@ func TestRWKeyedLocker_ContextTimeoutWhileRunning(t *testing.T) {
 	assert.Equal(false, overlapped)
 }
 
+// slowDoneContext delays Done, so that a locker method and the goroutine it starts
+// look at the canceled context at about the same time.
+type slowDoneContext struct {
+	context.Context
+}
+
+func (c slowDoneContext) Done() <-chan struct{} {
+	time.Sleep(time.Millisecond)
+	return c.Context.Done()
+}
+
+func TestKeyedLocker_CanceledContext(t *testing.T) {
+	t.Parallel()
+
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	ctx := slowDoneContext{canceled}
+
+	locker := NewKeyedLocker[int](time.Millisecond)
+	rwLocker := NewRWKeyedLocker[int](time.Millisecond)
+
+	calls := map[string]func(context.Context, int, func()) error{
+		"Do":    locker.Do,
+		"Lock":  rwLocker.Lock,
+		"RLock": rwLocker.RLock,
+	}
+
+	for name, call := range calls {
+		// the function is skipped, so none of the calls may report success
+		var succeeded int
+		for i := 0; i < 200; i++ {
+			err := call(ctx, i, func() { t.Errorf("%s ran the function", name) })
+			if err == nil {
+				succeeded++
+			}
+		}
+		if succeeded != 0 {
+			t.Errorf("%s returned nil %d times without running the function", name, succeeded)
+		}
+	}
+}
+
 func TestRWKeyedLocker_RemoveAfterTTL(t *testing.T) {
 	t.Parallel()
 	assert := internal.NewAssert(t, "TestRWKeyedLocker_RemoveAfterTTL")
