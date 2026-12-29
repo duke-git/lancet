@@ -318,11 +318,12 @@ func ColorHexToRGB(colorHex string) (red, green, blue int) {
 }
 
 // ColorRGBToHex convert rgb color to hex color.
+// Values outside 0-255 are clamped to that range.
 // Play: https://go.dev/play/p/nzKS2Ro87J1
 func ColorRGBToHex(red, green, blue int) string {
-	r := strconv.FormatInt(int64(red), 16)
-	g := strconv.FormatInt(int64(green), 16)
-	b := strconv.FormatInt(int64(blue), 16)
+	r := strconv.FormatInt(int64(clampColor(red)), 16)
+	g := strconv.FormatInt(int64(clampColor(green)), 16)
+	b := strconv.FormatInt(int64(clampColor(blue)), 16)
 
 	if len(r) == 1 {
 		r = "0" + r
