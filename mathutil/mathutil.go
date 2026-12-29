@@ -417,8 +417,13 @@ func IsPrime(n int) bool {
 }
 
 // GCD return greatest common divisor (GCD) of integers.
+// It returns 0 when no integers are given.
 // Play: https://go.dev/play/p/CiEceLSoAKB
 func GCD[T constraints.Integer](integers ...T) T {
+	if len(integers) == 0 {
+		return 0
+	}
+
 	result := integers[0]
 
 	for k := range integers {
@@ -442,8 +447,13 @@ func gcd[T constraints.Integer](a, b T) T {
 }
 
 // LCM return Least Common Multiple (LCM) of integers.
+// It returns 1 when no integers are given.
 // Play: https://go.dev/play/p/EjcZxfY7G_g
 func LCM[T constraints.Integer](integers ...T) T {
+	if len(integers) == 0 {
+		return 1
+	}
+
 	result := integers[0]
 
 	for k := range integers {

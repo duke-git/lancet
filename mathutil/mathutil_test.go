@@ -459,6 +459,9 @@ func TestGCD(t *testing.T) {
 
 	assert.Equal(-9, GCD(-27, -36))
 	assert.Equal(3, GCD(3, 6, 9))
+
+	assert.Equal(0, GCD[int]())
+	assert.Equal(uint8(0), GCD[uint8]())
 }
 
 func TestLCM(t *testing.T) {
@@ -474,6 +477,9 @@ func TestLCM(t *testing.T) {
 	assert.Equal(-1, LCM(-1, -1))
 	assert.Equal(2, LCM(1, 2))
 	assert.Equal(18, LCM(3, 6, 9))
+
+	assert.Equal(1, LCM[int]())
+	assert.Equal(uint8(1), LCM[uint8]())
 }
 
 func TestCos(t *testing.T) {
