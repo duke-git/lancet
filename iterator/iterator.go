@@ -128,10 +128,12 @@ func (iter *SliceIterator[T]) Prev() {
 	if iter.index == -1 {
 		panic("Next function should be called Prev")
 	}
-	if iter.HasNext() {
-		iter.index--
-	} else {
+	// after Next returns false, move back to the last element
+	if iter.index >= len(iter.slice) {
 		iter.index = len(iter.slice) - 1
+	}
+	if iter.index >= 0 {
+		iter.index--
 	}
 }
 
@@ -177,6 +179,10 @@ func (iter *RangeIterator[T]) Next() (T, bool) {
 	}
 	num := iter.current
 	iter.current += iter.step
+	// stop when adding step overflows or no longer moves a float forward
+	if iter.current <= num {
+		iter.current = iter.end
+	}
 	return num, true
 }
 

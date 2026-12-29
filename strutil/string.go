@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -16,7 +17,10 @@ import (
 )
 
 // used in `Shuffle` function
-var rng = rand.New(rand.NewSource(int64(time.Now().UnixNano())))
+var (
+	rng   = rand.New(rand.NewSource(int64(time.Now().UnixNano())))
+	rngMu sync.Mutex
+)
 
 // CamelCase coverts string to camelCase string. Non letters and numbers will be ignored.
 // Play: https://go.dev/play/p/9eXP3tn2tUy
@@ -325,7 +329,7 @@ func Substring(s string, offset int, length uint) string {
 	}
 	end := offset + int(length)
 
-	return strings.ReplaceAll(string(rs[offset:end]), "\x00", "")
+	return string(rs[offset:end])
 }
 
 // SplitWords splits a string into words, word only contains alphabetic characters.
@@ -711,9 +715,12 @@ func Ellipsis(str string, length int) string {
 }
 
 // Shuffle the order of characters of given string.
+// It is safe for concurrent use.
 // Play: https://go.dev/play/p/iStFwBwyGY7
 func Shuffle(str string) string {
 	runes := []rune(str)
+	rngMu.Lock()
+	defer rngMu.Unlock()
 
 	for i := len(runes) - 1; i > 0; i-- {
 		j := rng.Intn(i + 1)
@@ -781,9 +788,16 @@ func RegexMatchAllGroups(pattern, str string) [][]string {
 }
 
 // ExtractContent extracts the content between the start and end strings in the source string.
+// It returns an empty slice when start and end are both empty.
 // Play: https://go.dev/play/p/Ay9UIk7Rum9
 func ExtractContent(str, start, end string) []string {
 	result := []string{}
+
+	// With both delimiters empty every cut succeeds without consuming any
+	// of str, so the loop below would never end.
+	if start == "" && end == "" {
+		return result
+	}
 
 	for {
 		if _, after, ok := strings.Cut(str, start); ok {

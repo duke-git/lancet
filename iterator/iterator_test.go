@@ -80,6 +80,39 @@ func TestSliceIterator(t *testing.T) {
 		data := ToSlice[int](iter)
 		assert.Equal([]int{2, 3, 4}, data)
 	})
+
+	// Prev
+	t.Run("slice iterator Prev: ", func(t *testing.T) {
+		iter := FromSlice([]int{1, 2, 3})
+		iter.Next()
+		iter.Next()
+		iter.Prev()
+		item, ok := iter.Next()
+		assert.Equal(2, item)
+		assert.Equal(true, ok)
+
+		// Next returned the last element
+		iter.Next()
+		iter.Prev()
+		item, ok = iter.Next()
+		assert.Equal(3, item)
+		assert.Equal(true, ok)
+
+		// Next returned false
+		_, ok = iter.Next()
+		assert.Equal(false, ok)
+		iter.Prev()
+		item, ok = iter.Next()
+		assert.Equal(3, item)
+		assert.Equal(true, ok)
+
+		// no elements, so Prev goes back to the initial state
+		empty := FromSlice([]int{})
+		empty.Next()
+		empty.Prev()
+		_, ok = empty.Next()
+		assert.Equal(false, ok)
+	})
 }
 
 func TestRangeIterator(t *testing.T) {
@@ -153,6 +186,16 @@ func TestRangeIterator(t *testing.T) {
 		_, ok = iter.Next()
 		assert.Equal(false, ok)
 		assert.Equal(false, iter.HasNext())
+	})
+
+	t.Run("range iterator overflow: ", func(t *testing.T) {
+		iter := FromRange[int8](120, 127, 5)
+		assert.Equal([]int8{120, 125}, ToSlice[int8](iter))
+		assert.Equal(false, iter.HasNext())
+
+		iter2 := FromRange[uint8](250, 255, 3)
+		assert.Equal([]uint8{250, 253}, ToSlice[uint8](iter2))
+		assert.Equal(false, iter2.HasNext())
 	})
 
 }

@@ -25,7 +25,7 @@ var (
 	intStrMatcher       *regexp.Regexp = regexp.MustCompile(`^[\+-]?\d+$`)
 	// dnsMatcher               *regexp.Regexp = regexp.MustCompile(`^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$`)
 	dnsMatcher               *regexp.Regexp = regexp.MustCompile(`^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)*(?:xn--[a-zA-Z0-9\-]{1,59}|[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?)$`)
-	emailMatcher             *regexp.Regexp = regexp.MustCompile(`^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$`)
+	emailMatcher             *regexp.Regexp = regexp.MustCompile(`^[a-z0-9_%+\-]+(?:\.[a-z0-9_%+\-]+)*@(?:[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?\.)+[a-z]{2,}$`)
 	chineseMobileMatcher     *regexp.Regexp = regexp.MustCompile(`^1(?:3\d|4[4-9]|5[0-35-9]|6[67]|7[013-8]|8\d|9\d)\d{8}$`)
 	chineseIdMatcher         *regexp.Regexp = regexp.MustCompile(`^[1-9]\d{5}(18|19|([23]\d))\d{2}((0[1-9])|(10|11|12))(([0-2][1-9])|10|20|30|31)\d{3}[0-9Xx]$`)
 	chineseMatcher           *regexp.Regexp = regexp.MustCompile("[\u4e00-\u9fa5]")
@@ -244,26 +244,27 @@ func IsIpPort(str string) bool {
 // IsIpV4 check if the string is a ipv4 address.
 // Play: https://go.dev/play/p/zBGT99EjaIu
 func IsIpV4(ipstr string) bool {
-	ip := net.ParseIP(ipstr)
-	if ip == nil {
-		return false
-	}
-	return ip.To4() != nil
+	// net.ParseIP reads a string with a ':' as IPv6, and an IPv4-mapped
+	// IPv6 address such as "::ffff:1.2.3.4" also passes ip.To4(), so check
+	// the text form too.
+	return net.ParseIP(ipstr) != nil && !strings.Contains(ipstr, ":")
 }
 
 // IsIpV6 check if the string is a ipv6 address.
 // Play: https://go.dev/play/p/AHA0r0AzIdC
 func IsIpV6(ipstr string) bool {
-	ip := net.ParseIP(ipstr)
-	if ip == nil {
-		return false
-	}
-	return ip.To4() == nil && len(ip) == net.IPv6len
+	return net.ParseIP(ipstr) != nil && strings.Contains(ipstr, ":")
 }
 
 // IsPort check if the string is a valid net port.
 // Play:
 func IsPort(str string) bool {
+	// strconv.ParseInt accepts a leading sign, and a port number has none.
+	for _, c := range str {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
 	if i, err := strconv.ParseInt(str, 10, 64); err == nil && i > 0 && i < 65536 {
 		return true
 	}
@@ -569,8 +570,11 @@ func IsJWT(v string) bool {
 		return false
 	}
 
-	for _, s := range strings {
-		if !IsBase64URL(s) {
+	for i, s := range strings {
+		// IsBase64URL accepts an empty string, but the header and the payload
+		// are never empty. Only the signature is, in an unsecured JWT
+		// (RFC 7519, section 6).
+		if (s == "" && i < 2) || !IsBase64URL(s) {
 			return false
 		}
 	}

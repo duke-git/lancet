@@ -331,6 +331,11 @@ func TestIsPort(t *testing.T) {
 		{"", false},
 		{"-1", false},
 		{"65536", false},
+		{"0", false},
+		{"+80", false},
+		{"+1", false},
+		{"-0", false},
+		{"080", true},
 	}
 
 	for _, tt := range tests {
@@ -401,6 +406,9 @@ func TestIsIpV4(t *testing.T) {
 		{"256.0.0.1", false},
 		{"127.0.0.a", false},
 		{"", false},
+		{"::ffff:192.168.1.1", false},
+		{"::ffff:c0a8:101", false},
+		{"0:0:0:0:0:ffff:7f00:1", false},
 	}
 
 	for _, tt := range tests {
@@ -424,6 +432,9 @@ func TestIsIpV6(t *testing.T) {
 		{"2001:db8::8a2e:37023:7334", false},
 		{"2001::25de::cade", false},
 		{"", false},
+		{"::ffff:192.168.1.1", true},
+		{"::ffff:c0a8:101", true},
+		{"0:0:0:0:0:ffff:7f00:1", true},
 	}
 
 	for _, tt := range tests {
@@ -505,6 +516,18 @@ func TestIsEmail(t *testing.T) {
 	assert.Equal(false, IsEmail("a.b@@com"))
 	assert.Equal(false, IsEmail("a.b@com"))
 	assert.Equal(false, IsEmail("test@example"))
+
+	// dots and hyphens in the wrong place
+	assert.Equal(false, IsEmail(".abc@xyz.com"))
+	assert.Equal(false, IsEmail("abc.@xyz.com"))
+	assert.Equal(false, IsEmail("a..bc@xyz.com"))
+	assert.Equal(false, IsEmail("abc@xyz..com"))
+	assert.Equal(false, IsEmail("abc@.xyz.com"))
+	assert.Equal(false, IsEmail("abc@-xyz.com"))
+	assert.Equal(false, IsEmail("abc@xyz-.com"))
+
+	assert.Equal(true, IsEmail("first.last+tag@sub.example-mail.com"))
+	assert.Equal(true, IsEmail("a-b_c%d@x-y.io"))
 }
 
 func TestContainChinese(t *testing.T) {
@@ -949,6 +972,15 @@ func TestIsJWT(t *testing.T) {
 
 	assert.Equal(true, IsJWT("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibWVzc2FnZSI6IlB1dGluIGlzIGFic29sdXRlIHNoaXQiLCJpYXQiOjE1MTYyMzkwMjJ9.wkLWA5GtCpWdxNOrRse8yHZgORDgf8TpJp73WUQb910"))
 	assert.Equal(false, IsJWT("abc"))
+
+	// the header and the payload must hold something
+	assert.Equal(true, IsJWT("eyJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.c2ln"))
+	assert.Equal(false, IsJWT(".."))
+	assert.Equal(false, IsJWT(".eyJhIjoxfQ.c2ln"))
+	assert.Equal(false, IsJWT("eyJhbGciOiJIUzI1NiJ9..c2ln"))
+
+	// an unsecured JWT ("alg": "none") has an empty signature
+	assert.Equal(true, IsJWT("eyJhbGciOiJub25lIn0.eyJhIjoxfQ."))
 }
 
 func TestIsVisa(t *testing.T) {
@@ -1104,4 +1136,14 @@ func TestIsChineseHMPassport(t *testing.T) {
 	for _, tt := range tests {
 		assert.Equal(tt.expected, IsChineseHMPassport(tt.input))
 	}
+}
+
+func TestIsIpPortRejectsSignedPort(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestIsIpPortRejectsSignedPort")
+
+	assert.Equal(true, IsIpPort("127.0.0.1:80"))
+	assert.Equal(false, IsIpPort("127.0.0.1:+80"))
+	assert.Equal(false, IsIpPort("[::1]:+80"))
 }

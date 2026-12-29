@@ -1,6 +1,7 @@
 package maputil
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/duke-git/lancet/v2/internal"
@@ -275,4 +276,52 @@ func TestOrderedMap_UnmarshalJSON_KeyOrder(t *testing.T) {
 	jsonBytes, err := om.MarshalJSON()
 	assert.IsNil(err)
 	assert.Equal(jsonStr, string(jsonBytes))
+}
+
+func TestOrderedMap_UnmarshalJSON_ZeroValue(t *testing.T) {
+	assert := internal.NewAssert(t, "TestOrderedMap_UnmarshalJSON_ZeroValue")
+
+	var om OrderedMap[string, int]
+	err := om.UnmarshalJSON([]byte(`{"b":2,"a":1}`))
+	assert.IsNil(err)
+	assert.Equal([]string{"b", "a"}, om.Keys())
+	assert.Equal([]int{2, 1}, om.Values())
+}
+
+func TestOrderedMap_UnmarshalJSON_StructField(t *testing.T) {
+	assert := internal.NewAssert(t, "TestOrderedMap_UnmarshalJSON_StructField")
+
+	var order struct {
+		Items OrderedMap[string, int] `json:"items"`
+	}
+	err := json.Unmarshal([]byte(`{"items":{"coffee":2,"tea":3}}`), &order)
+	assert.IsNil(err)
+	assert.Equal([]string{"coffee", "tea"}, order.Items.Keys())
+	assert.Equal([]int{2, 3}, order.Items.Values())
+}
+
+func TestOrderedMap_UnmarshalJSON_EmptyObject(t *testing.T) {
+	assert := internal.NewAssert(t, "TestOrderedMap_UnmarshalJSON_EmptyObject")
+
+	var om OrderedMap[string, int]
+	err := om.UnmarshalJSON([]byte(`{}`))
+	assert.IsNil(err)
+	assert.Equal(0, om.Len())
+
+	om.Set("a", 1)
+	assert.Equal([]string{"a"}, om.Keys())
+}
+
+func TestOrderedMap_UnmarshalJSON_ReplaceContents(t *testing.T) {
+	assert := internal.NewAssert(t, "TestOrderedMap_UnmarshalJSON_ReplaceContents")
+
+	om := NewOrderedMap[string, int]()
+	om.Set("a", 1)
+	om.Set("b", 2)
+
+	err := om.UnmarshalJSON([]byte(`{"c":3,"b":4}`))
+	assert.IsNil(err)
+	assert.Equal(false, om.Contains("a"))
+	assert.Equal([]string{"c", "b"}, om.Keys())
+	assert.Equal([]int{3, 4}, om.Values())
 }

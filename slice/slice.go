@@ -197,21 +197,7 @@ func DifferenceBy[T comparable](slice []T, comparedSlice []T, iteratee func(inde
 // The comparator is invoked with two arguments: (arrVal, othVal).
 // Play: https://go.dev/play/p/v2U2deugKuV
 func DifferenceWith[T any](slice []T, comparedSlice []T, comparator func(item1, item2 T) bool) []T {
-	getIndex := func(arr []T, item T, comparison func(v1, v2 T) bool) int {
-		for i, v := range arr {
-			if comparison(item, v) {
-				return i
-			}
-		}
-		return -1
-	}
-
 	result := make([]T, 0, len(slice))
-
-	comparedMap := make(map[int]T, len(comparedSlice))
-	for _, v := range comparedSlice {
-		comparedMap[getIndex(comparedSlice, v, comparator)] = v
-	}
 
 	for _, v := range slice {
 		found := false
@@ -727,7 +713,22 @@ func zeroValue[T any]() T {
 // DeleteRange delete the element of slice from start index to end index（exclude).
 // Play: https://go.dev/play/p/945HwiNrnle
 func DeleteRange[T any](slice []T, start, end int) []T {
-	result := make([]T, 0, len(slice)-(end-start))
+	// Clamp the bounds to the slice, so out-of-range indexes do not panic.
+	size := len(slice)
+	if start < 0 {
+		start = 0
+	}
+	if start > size {
+		start = size
+	}
+	if end > size {
+		end = size
+	}
+	if end < start {
+		end = start
+	}
+
+	result := make([]T, 0, size-(end-start))
 
 	for i := 0; i < start; i++ {
 		result = append(result, slice[i])
@@ -1036,7 +1037,8 @@ func Intersection[T comparable](slices ...[]T) []T {
 	return result
 }
 
-// SymmetricDifference oppoiste operation of intersection function.
+// SymmetricDifference returns the unique values that are not present in every
+// slice, in first-seen order. A single slice returns its unique values.
 // Play: https://go.dev/play/p/h42nJX5xMln
 func SymmetricDifference[T comparable](slices ...[]T) []T {
 	if len(slices) == 0 {
@@ -1048,21 +1050,29 @@ func SymmetricDifference[T comparable](slices ...[]T) []T {
 		return Unique(result)
 	}
 
-	result := make([]T, 0)
-
-	intersectSlice := Intersection(slices...)
-
-	for i := 0; i < len(slices); i++ {
-		slice := slices[i]
+	// next[v] is the first slice in which we have not seen v. Duplicates
+	// cannot advance it twice, and a value missing from a slice stays behind.
+	next := make(map[T]int)
+	for i, slice := range slices {
 		for _, v := range slice {
-			if !Contain(intersectSlice, v) {
-				result = append(result, v)
+			if next[v] == i {
+				next[v] = i + 1
 			}
 		}
-
 	}
 
-	return Unique(result)
+	// Skip values present in every slice. Mark emitted values the same way
+	// so only their first occurrence is kept, in input order.
+	result := make([]T, 0)
+	for _, slice := range slices {
+		for _, v := range slice {
+			if next[v] != len(slices) {
+				result = append(result, v)
+				next[v] = len(slices)
+			}
+		}
+	}
+	return result
 }
 
 // Reverse return slice of element order is reversed to the given slice.
@@ -1198,7 +1208,8 @@ func SortByField[T any](slice []T, field string, sortType ...string) error {
 	sv := sliceValue(slice)
 	t := sv.Type().Elem()
 
-	if t.Kind() == reflect.Ptr {
+	isPtr := t.Kind() == reflect.Ptr
+	if isPtr {
 		t = t.Elem()
 	}
 	if t.Kind() != reflect.Struct {
@@ -1248,10 +1259,18 @@ func SortByField[T any](slice []T, field string, sortType ...string) error {
 		return fmt.Errorf("field type %s not supported", sf.Type)
 	}
 
+	if isPtr {
+		for i := 0; i < sv.Len(); i++ {
+			if sv.Index(i).IsNil() {
+				return fmt.Errorf("slice element at index %d is nil", i)
+			}
+		}
+	}
+
 	sort.Slice(slice, func(i, j int) bool {
 		a := sv.Index(i)
 		b := sv.Index(j)
-		if t.Kind() == reflect.Ptr {
+		if isPtr {
 			a = a.Elem()
 			b = b.Elem()
 		}

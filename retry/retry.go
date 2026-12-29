@@ -131,6 +131,9 @@ func Retry(retryFunc RetryFunc, opts ...Option) error {
 	var i uint
 	var lastErr error
 	for i < config.retryTimes {
+		if config.context.Err() != nil {
+			return errors.New("retry is cancelled")
+		}
 		lastErr = retryFunc()
 		if lastErr == nil {
 			return nil

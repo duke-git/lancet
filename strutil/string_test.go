@@ -2,6 +2,7 @@ package strutil
 
 import (
 	"testing"
+	"time"
 
 	"github.com/duke-git/lancet/v2/internal"
 )
@@ -25,6 +26,7 @@ func TestCamelCase(t *testing.T) {
 		{"Foo-#1😄$_%^&*(1bar", "foo11Bar"},
 		{"Привет Мир", "приветМир"},
 		{"Köln Straße", "kölnStraße"},
+		{"user_姓名", "user姓名"},
 	}
 
 	for _, tt := range tests {
@@ -51,6 +53,7 @@ func TestUpperCamelCase(t *testing.T) {
 		{"Foo-#1😄$_%^&*(1bar", "Foo11Bar"},
 		{"Привет Мир", "ПриветМир"},
 		{"Köln Straße", "KölnStraße"},
+		{"订单-状态", "订单状态"},
 	}
 
 	for _, tt := range tests {
@@ -105,6 +108,7 @@ func TestKebabCase(t *testing.T) {
 		{"Foo-#1😄$_%^&*(1bar", "foo-1-1-bar"},
 		{"Привет Мир", "привет-мир"},
 		{"Köln Straße", "köln-straße"},
+		{"用户 姓名", "用户-姓名"},
 	}
 
 	for _, tt := range tests {
@@ -135,6 +139,7 @@ func TestUpperKebabCase(t *testing.T) {
 		{"Foo-#1😄$_%^&*(1bar", "FOO-1-1-BAR"},
 		{"Привет Мир", "ПРИВЕТ-МИР"},
 		{"Köln Straße", "KÖLN-STRAßE"},
+		{"user_姓名", "USER-姓名"},
 	}
 
 	for _, tt := range tests {
@@ -165,6 +170,7 @@ func TestSnakeCase(t *testing.T) {
 		{"Foo-#1😄$_%^&*(1bar", "foo_1_1_bar"},
 		{"Привет Мир", "привет_мир"},
 		{"Köln Straße", "köln_straße"},
+		{"订单-状态", "订单_状态"},
 	}
 
 	for _, tt := range tests {
@@ -195,6 +201,7 @@ func TestUpperSnakeCase(t *testing.T) {
 		{"Foo-#1😄$_%^&*(1bar", "FOO_1_1_BAR"},
 		{"Привет Мир", "ПРИВЕТ_МИР"},
 		{"Köln Straße", "KÖLN_STRAßE"},
+		{"__用户_ID__", "用户_ID"},
 	}
 
 	for _, tt := range tests {
@@ -514,6 +521,36 @@ func TestSubstring(t *testing.T) {
 	assert.Equal("de", Substring("abcde", -2, 2))
 	assert.Equal("de", Substring("abcde", -2, 3))
 	assert.Equal("你好", Substring("你好，欢迎你", 0, 2))
+}
+
+func TestSubstringPreservesNUL(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		input  string
+		offset int
+		length uint
+		want   string
+	}{
+		{"only_nul", "\x00", 0, 1, "\x00"},
+		{"leading_nul", "\x00ab", 0, 2, "\x00a"},
+		{"trailing_nul", "ab\x00", 1, 2, "b\x00"},
+		{"embedded_nul", "a\x00b", 0, 3, "a\x00b"},
+		{"positive_offset", "a\x00b", 1, 1, "\x00"},
+		{"negative_unicode_offset", "你\x00好", -2, 2, "\x00好"},
+		{"clamped_length", "a\x00b", 1, ^uint(0), "\x00b"},
+		{"zero_length", "a\x00b", 1, 0, ""},
+		{"out_of_range", "a\x00b", 4, 1, ""},
+		{"plain_text", "abc", 1, 2, "bc"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Substring(tt.input, tt.offset, tt.length); got != tt.want {
+				t.Fatalf("Substring(%q, %d, %d) = %q; want %q", tt.input, tt.offset, tt.length, got, tt.want)
+			}
+		})
+	}
 }
 
 func TestSplitWords(t *testing.T) {
@@ -1224,4 +1261,34 @@ func TestWordCountCJKBoundary(t *testing.T) {
 
 	// A boundary code point must be classified the same as its in-range neighbor.
 	assert.Equal(WordCount("a鿾b"), WordCount("a鿿b"))
+}
+
+func TestExtractContentEmptyDelimiters(t *testing.T) {
+	t.Parallel()
+	assert := internal.NewAssert(t, "TestExtractContentEmptyDelimiters")
+
+	tests := []struct {
+		name     string
+		input    string
+		start    string
+		end      string
+		expected []string
+	}{
+		{"both empty", "abc", "", "", []string{}},
+		{"both empty, empty input", "", "", "", []string{}},
+		{"empty start", "a|b|c", "", "|", []string{"a", "b"}},
+		{"empty end", "[a[b", "[", "", []string{"", ""}},
+	}
+
+	for _, tt := range tests {
+		done := make(chan []string, 1)
+		go func() { done <- ExtractContent(tt.input, tt.start, tt.end) }()
+
+		select {
+		case result := <-done:
+			assert.Equal(tt.expected, result)
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: ExtractContent did not return", tt.name)
+		}
+	}
 }
