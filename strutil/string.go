@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -16,7 +17,10 @@ import (
 )
 
 // used in `Shuffle` function
-var rng = rand.New(rand.NewSource(int64(time.Now().UnixNano())))
+var (
+	rng   = rand.New(rand.NewSource(int64(time.Now().UnixNano())))
+	rngMu sync.Mutex
+)
 
 // CamelCase coverts string to camelCase string. Non letters and numbers will be ignored.
 // Play: https://go.dev/play/p/9eXP3tn2tUy
@@ -711,9 +715,12 @@ func Ellipsis(str string, length int) string {
 }
 
 // Shuffle the order of characters of given string.
+// It is safe for concurrent use.
 // Play: https://go.dev/play/p/iStFwBwyGY7
 func Shuffle(str string) string {
 	runes := []rune(str)
+	rngMu.Lock()
+	defer rngMu.Unlock()
 
 	for i := len(runes) - 1; i > 0; i-- {
 		j := rng.Intn(i + 1)
