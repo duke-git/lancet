@@ -278,6 +278,53 @@ func TestZipReportsUnreadableFileInSubfolder(t *testing.T) {
 	assert.IsNotNil(err)
 }
 
+func TestZipKeepsEmptyFoldersAndFileModes(t *testing.T) {
+	assert := internal.NewAssert(t, "TestZipKeepsEmptyFoldersAndFileModes")
+
+	dir := filepath.Join(t.TempDir(), "app")
+	assert.IsNil(os.MkdirAll(filepath.Join(dir, "bin"), 0755))
+	assert.IsNil(os.MkdirAll(filepath.Join(dir, "data", "logs"), 0755))
+	assert.IsNil(os.WriteFile(filepath.Join(dir, "bin", "run.sh"), []byte("#!/bin/sh"), 0700))
+	assert.IsNil(os.WriteFile(filepath.Join(dir, "secret.txt"), []byte("secret"), 0600))
+
+	zipFile := filepath.Join(t.TempDir(), "app.zip")
+	assert.IsNil(Zip(dir, zipFile))
+
+	unZipPath := t.TempDir()
+	assert.IsNil(UnZip(zipFile, unZipPath))
+
+	assert.Equal(true, IsDir(filepath.Join(unZipPath, "data", "logs")))
+
+	content, err := ReadFileToString(filepath.Join(unZipPath, "bin", "run.sh"))
+	assert.IsNil(err)
+	assert.Equal("#!/bin/sh", content)
+
+	if runtime.GOOS != "windows" {
+		mode, err := FileMode(filepath.Join(unZipPath, "bin", "run.sh"))
+		assert.IsNil(err)
+		assert.Equal(os.FileMode(0700), mode)
+
+		mode, err = FileMode(filepath.Join(unZipPath, "secret.txt"))
+		assert.IsNil(err)
+		assert.Equal(os.FileMode(0600), mode)
+	}
+}
+
+func TestZipSkipsEmptyFolderRejectedByUnZip(t *testing.T) {
+	assert := internal.NewAssert(t, "TestZipSkipsEmptyFolderRejectedByUnZip")
+
+	dir := filepath.Join(t.TempDir(), "app")
+	assert.IsNil(os.MkdirAll(filepath.Join(dir, "..cache"), 0755))
+	assert.IsNil(os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644))
+
+	zipFile := filepath.Join(t.TempDir(), "app.zip")
+	assert.IsNil(Zip(dir, zipFile))
+
+	unZipPath := t.TempDir()
+	assert.IsNil(UnZip(zipFile, unZipPath))
+	assert.Equal(true, IsExist(filepath.Join(unZipPath, "a.txt")))
+}
+
 func TestZipAppendEntry(t *testing.T) {
 	assert := internal.NewAssert(t, "TestZipAppendEntry")
 

@@ -441,13 +441,25 @@ func addFileToArchive2(w *zip.Writer, basePath, baseInZip string) error {
 	}
 
 	for _, file := range files {
+		// os.Stat follows symlinks, like os.ReadFile below
+		info, err := os.Stat(basePath + file.Name())
+		if err != nil {
+			return err
+		}
+		header, err := zip.FileInfoHeader(info)
+		if err != nil {
+			return err
+		}
+		header.Name = baseInZip + file.Name()
+
 		if !file.IsDir() {
 			dat, err := os.ReadFile(basePath + file.Name())
 			if err != nil {
 				return err
 			}
 
-			f, err := w.Create(baseInZip + file.Name())
+			header.Method = zip.Deflate
+			f, err := w.CreateHeader(header)
 			if err != nil {
 				return err
 			}
@@ -456,6 +468,13 @@ func addFileToArchive2(w *zip.Writer, basePath, baseInZip string) error {
 				return err
 			}
 		} else if file.IsDir() {
+			// UnZip rejects names starting with ".."
+			if _, err := safeFilepathJoin("", header.Name); err == nil {
+				header.Name += "/"
+				if _, err := w.CreateHeader(header); err != nil {
+					return err
+				}
+			}
 			newBase := basePath + file.Name() + "/"
 			if err := addFileToArchive2(w, newBase, baseInZip+file.Name()+"/"); err != nil {
 				return err
