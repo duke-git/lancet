@@ -38,6 +38,22 @@ func TestMapToStructInvalidInputs(t *testing.T) {
 	}
 }
 
+func TestMapToBool(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestMapToBool")
+
+	var flag bool
+	err := MapTo(true, &flag)
+	assert.IsNil(err)
+	assert.Equal(true, flag)
+
+	var flags []bool
+	err = MapTo([]any{true, false, true}, &flags)
+	assert.IsNil(err)
+	assert.Equal([]bool{true, false, true}, flags)
+}
+
 func TestMapToSliceOfStructs(t *testing.T) {
 	t.Parallel()
 
