@@ -95,3 +95,14 @@ func TestPrettyToWriter(t *testing.T) {
 	assert.IsNil(err)
 	assert.Equal(expects, buf.String())
 }
+
+func TestCommaNamedTypes(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestCommaNamedTypes")
+
+	type Price float64
+
+	assert.Equal("1,000,000,000,000,000,000,000", Comma(Price(1e21), ""))
+	assert.Equal("$1,234,567.5", Comma(Price(1234567.5), "$"))
+}

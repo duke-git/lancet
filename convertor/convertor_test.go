@@ -179,6 +179,29 @@ func TestToString(t *testing.T) {
 		assert.Equal(expected[i], actual)
 	}
 }
+
+func TestToStringNamedTypes(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestToStringNamedTypes")
+
+	type Color string
+	type Count uint16
+	type Offset int32
+	type Price float64
+	type Ratio float32
+
+	red := Color("red")
+
+	assert.Equal("red", ToString(red))
+	assert.Equal("red", ToString(&red))
+	assert.Equal("7", ToString(Count(7)))
+	assert.Equal("-3", ToString(Offset(-3)))
+	assert.Equal("0.0000001", ToString(Price(0.0000001)))
+	assert.Equal("1000000000000000000000", ToString(Price(1e21)))
+	assert.Equal("12.3", ToString(Ratio(12.3)))
+}
+
 func TestToJson(t *testing.T) {
 	t.Parallel()
 
