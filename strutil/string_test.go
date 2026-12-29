@@ -523,6 +523,36 @@ func TestSubstring(t *testing.T) {
 	assert.Equal("你好", Substring("你好，欢迎你", 0, 2))
 }
 
+func TestSubstringPreservesNUL(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		input  string
+		offset int
+		length uint
+		want   string
+	}{
+		{"only_nul", "\x00", 0, 1, "\x00"},
+		{"leading_nul", "\x00ab", 0, 2, "\x00a"},
+		{"trailing_nul", "ab\x00", 1, 2, "b\x00"},
+		{"embedded_nul", "a\x00b", 0, 3, "a\x00b"},
+		{"positive_offset", "a\x00b", 1, 1, "\x00"},
+		{"negative_unicode_offset", "你\x00好", -2, 2, "\x00好"},
+		{"clamped_length", "a\x00b", 1, ^uint(0), "\x00b"},
+		{"zero_length", "a\x00b", 1, 0, ""},
+		{"out_of_range", "a\x00b", 4, 1, ""},
+		{"plain_text", "abc", 1, 2, "bc"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Substring(tt.input, tt.offset, tt.length); got != tt.want {
+				t.Fatalf("Substring(%q, %d, %d) = %q; want %q", tt.input, tt.offset, tt.length, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestSplitWords(t *testing.T) {
 	t.Parallel()
 

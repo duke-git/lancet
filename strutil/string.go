@@ -329,7 +329,7 @@ func Substring(s string, offset int, length uint) string {
 	}
 	end := offset + int(length)
 
-	return strings.ReplaceAll(string(rs[offset:end]), "\x00", "")
+	return string(rs[offset:end])
 }
 
 // SplitWords splits a string into words, word only contains alphabetic characters.
