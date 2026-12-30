@@ -37,8 +37,7 @@ func generateDesKey(key []byte) []byte {
 
 func pkcs7Padding(src []byte, blockSize int) []byte {
 	padding := blockSize - len(src)%blockSize
-	padText := bytes.Repeat([]byte{byte(padding)}, padding)
-	return append(src, padText...)
+	return appendPadding(src, padding)
 }
 
 func pkcs7UnPadding(src []byte) []byte {
@@ -49,8 +48,16 @@ func pkcs7UnPadding(src []byte) []byte {
 
 func pkcs5Padding(data []byte, blockSize int) []byte {
 	padding := blockSize - len(data)%blockSize
-	padText := bytes.Repeat([]byte{byte(padding)}, padding)
-	return append(data, padText...)
+	return appendPadding(data, padding)
+}
+
+// appendPadding returns a new slice, because appending to data could overwrite
+// the bytes behind it if data is a part of a larger buffer.
+func appendPadding(data []byte, padding int) []byte {
+	padded := make([]byte, 0, len(data)+padding)
+	padded = append(padded, data...)
+
+	return append(padded, bytes.Repeat([]byte{byte(padding)}, padding)...)
 }
 
 func pkcs5UnPadding(data []byte) []byte {
