@@ -261,6 +261,8 @@ func (client *HttpClient) setTLS(rawUrl string) {
 
 // setHeader set http request header
 func (client *HttpClient) setHeader(req *http.Request, headers http.Header) {
+	// copy the headers, the map belongs to the caller
+	headers = headers.Clone()
 	if headers == nil {
 		headers = make(http.Header)
 	}
