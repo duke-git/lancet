@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/duke-git/lancet/v2/convertor"
-	"github.com/duke-git/lancet/v2/mathutil"
 	"golang.org/x/exp/constraints"
 )
 
@@ -68,5 +67,16 @@ func GreaterOrEqual(left, right any) bool {
 // InDelta checks if two values are equal or not within a delta.
 // Play: https://go.dev/play/p/TuDdcNtMkjo
 func InDelta[T constraints.Integer | constraints.Float](left, right T, delta float64) bool {
-	return float64(mathutil.Abs(left-right)) <= delta
+	// subtract the smaller value, an unsigned difference can't be negative
+	if left < right {
+		left, right = right, left
+	}
+
+	diff := left - right
+	if diff < 0 {
+		// the difference overflows a signed integer
+		return float64(left)-float64(right) <= delta
+	}
+
+	return float64(diff) <= delta
 }
