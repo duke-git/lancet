@@ -952,15 +952,19 @@ func getField[T any](item T, field string) (interface{}, error) {
 		return nil, fmt.Errorf("data type %T not support, shuld be struct or pointer to struct", item)
 	}
 
-	f := v.FieldByName(field)
-	if !f.IsValid() {
+	sf, ok := v.Type().FieldByName(field)
+	if !ok {
 		return nil, fmt.Errorf("field name %s not found", field)
+	}
+	f, err := v.FieldByIndexErr(sf.Index)
+	if err != nil {
+		return nil, err
 	}
 	if !f.CanInterface() {
 		return nil, fmt.Errorf("field name %s is not exported", field)
 	}
 
-	return v.FieldByName(field).Interface(), nil
+	return f.Interface(), nil
 }
 
 // Union creates a slice of unique elements, in order, from all given slices.
