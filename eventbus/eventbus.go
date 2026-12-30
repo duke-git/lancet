@@ -61,7 +61,8 @@ func (eb *EventBus[T]) Subscribe(topic string, listener func(eventData T), async
 	updated := make([]*EventListener[T], len(listeners), len(listeners)+1)
 	copy(updated, listeners)
 	updated = append(updated, el)
-	sort.Slice(updated, func(i, j int) bool {
+	// The sort must be stable to keep listeners of equal priority in the order they subscribed.
+	sort.SliceStable(updated, func(i, j int) bool {
 		return updated[i].priority > updated[j].priority
 	})
 
