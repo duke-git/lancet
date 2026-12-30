@@ -33,7 +33,7 @@ func (q *CircularQueue[T]) Data() []T {
 	front := q.front
 	rear := q.rear
 	if front <= rear {
-		return q.data[front:rear]
+		return append(data, q.data[front:rear]...)
 	}
 
 	data = append(data, q.data[front:]...)
