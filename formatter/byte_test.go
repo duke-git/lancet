@@ -152,3 +152,14 @@ func TestParseBytesPrecision(t *testing.T) {
 		}
 	}
 }
+
+func TestDecimalAndBinaryBytesNegative(t *testing.T) {
+	t.Parallel()
+	assert := internal.NewAssert(t, "TestDecimalAndBinaryBytesNegative")
+	assert.Equal("-1.5KB", DecimalBytes(-1500))
+	assert.Equal("-1MB", DecimalBytes(-999999, 2))
+	assert.Equal("-999.99KB", DecimalBytes(-999990, 2))
+	assert.Equal("-2KiB", BinaryBytes(-2048))
+	assert.Equal("-1MiB", BinaryBytes(-1048575, 2))
+	assert.Equal("-0.5B", DecimalBytes(-0.5))
+}
