@@ -406,6 +406,10 @@ func StructToUrlValues(targetStruct any) (url.Values, error) {
 	}
 
 	for k, v := range m {
+		// a nil field has no value, and would be added as "<nil>"
+		if v == nil {
+			continue
+		}
 		result.Add(k, fmt.Sprintf("%v", v))
 	}
 
