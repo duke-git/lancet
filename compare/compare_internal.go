@@ -55,7 +55,7 @@ func compareRefValue(operator string, leftObj, rightObj any, kind reflect.Kind) 
 				timeObj2 = rightVal.Convert(timeType).Interface().(time.Time)
 			}
 
-			return compareBasicValue(operator, timeObj1.UnixNano(), timeObj2.UnixNano())
+			return compareTime(operator, timeObj1, timeObj2)
 		}
 
 		// for other struct type, only process equal operator
@@ -231,6 +231,25 @@ func compareBasicValue(operator string, leftValue, rightValue any) bool {
 }
 
 // compareBigInt compares two big.Int values based on the operator
+// compareTime does not use UnixNano, which is undefined for the zero time and
+// for other dates before 1678 or after 2262.
+func compareTime(operator string, left, right time.Time) bool {
+	switch operator {
+	case equal:
+		return left.Equal(right)
+	case lessThan:
+		return left.Before(right)
+	case greaterThan:
+		return left.After(right)
+	case lessOrEqual:
+		return !left.After(right)
+	case greaterOrEqual:
+		return !left.Before(right)
+	}
+
+	return false
+}
+
 func compareBigInt(operator string, left, right *big.Int) bool {
 	switch operator {
 	case equal:
