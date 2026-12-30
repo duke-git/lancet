@@ -764,19 +764,23 @@ func Rotate(str string, shift int) string {
 // the result will be "Hello, world!".
 // Play: https://go.dev/play/p/cXSuFvyZqv9
 func TemplateReplace(template string, data map[string]string) string {
-	result := templatePlaceholderMatcher.ReplaceAllStringFunc(template, func(s string) string {
-		key := strings.Trim(s, "{}")
-		if val, ok := data[key]; ok {
-			return val
+	// Only unescape the text of the template, the values are inserted unchanged.
+	unescaper := strings.NewReplacer("{{", "{", "}}", "}")
+
+	var sb strings.Builder
+	last := 0
+	for _, loc := range templatePlaceholderMatcher.FindAllStringSubmatchIndex(template, -1) {
+		val, ok := data[template[loc[2]:loc[3]]]
+		if !ok {
+			continue
 		}
+		sb.WriteString(unescaper.Replace(template[last:loc[0]]))
+		sb.WriteString(val)
+		last = loc[1]
+	}
+	sb.WriteString(unescaper.Replace(template[last:]))
 
-		return s
-	})
-
-	result = strings.ReplaceAll(result, "{{", "{")
-	result = strings.ReplaceAll(result, "}}", "}")
-
-	return result
+	return sb.String()
 }
 
 // RegexMatchAllGroups Matches all subgroups in a string using a regular expression and returns the result.
