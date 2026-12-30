@@ -75,6 +75,29 @@ func TestMaxHeap_Pop(t *testing.T) {
 	assert.Equal(11, heap.Size())
 }
 
+type intPointerComparator struct{}
+
+func (intPointerComparator) Compare(a, b any) int {
+	return (&intComparator{}).Compare(*a.(*int), *b.(*int))
+}
+
+func TestMaxHeap_PopClearsVacatedSlots(t *testing.T) {
+	t.Parallel()
+
+	a, b, c := 2, 1, 3
+	heap := BuildMaxHeap([]*int{&a, &b, &c}, intPointerComparator{})
+	slots := heap.Data()
+	for _, want := range []*int{&c, &a, &b} {
+		got, ok := heap.Pop()
+		if !ok || got != want {
+			t.Fatalf("Pop() did not return the expected pointer for %d", *want)
+		}
+		if slots[heap.Size()] != nil {
+			t.Errorf("slot %d still holds a pointer after Pop", heap.Size())
+		}
+	}
+}
+
 func TestMaxHeap_Peek(t *testing.T) {
 	t.Parallel()
 

@@ -65,6 +65,8 @@ func (h *MaxHeap[T]) Pop() (T, bool) {
 	l := len(h.data) - 1
 
 	h.data[0] = h.data[l]
+	var zero T
+	h.data[l] = zero // Release references in the unused capacity.
 	h.data = h.data[:l]
 	h.heapifyDown(0)
 
