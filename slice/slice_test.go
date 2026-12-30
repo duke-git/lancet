@@ -3,6 +3,7 @@ package slice
 import (
 	"fmt"
 	"math"
+	"net"
 	"reflect"
 	"sort"
 	"strconv"
@@ -518,6 +519,37 @@ func TestFlattenInterfaceElements(t *testing.T) {
 	expected := []any{1, 2, 3, 4, nil, "a"}
 
 	assert.Equal(expected, Flatten(input))
+}
+
+type multiError []string
+
+func (e multiError) Error() string { return strings.Join(e, ";") }
+
+func TestFlattenNonEmptyInterfaceElements(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestFlattenNonEmptyInterfaceElements")
+
+	ip := net.IPv4(10, 0, 0, 1)
+	stringers := []fmt.Stringer{ip}
+	assert.Equal(stringers, Flatten(stringers))
+	assert.Equal(stringers, FlattenDeep(stringers))
+
+	errs := []error{multiError{"a", "b"}}
+	assert.Equal(errs, Flatten(errs))
+	assert.Equal(errs, FlattenDeep(errs))
+}
+
+func TestFlattenBytesInAnyElements(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestFlattenBytesInAnyElements")
+
+	input := []any{"a", []byte("bc")}
+	expected := []any{"a", byte(98), byte(99)}
+
+	assert.Equal(expected, Flatten(input))
+	assert.Equal(expected, FlattenDeep(input))
 }
 
 func TestForEach(t *testing.T) {
