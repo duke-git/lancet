@@ -154,6 +154,7 @@ func NewHttpClientWithConfig(config *HttpClientConfig) *HttpClient {
 
 	client := &HttpClient{
 		Client: &http.Client{
+			Timeout: config.Timeout,
 			Transport: &http.Transport{
 				TLSHandshakeTimeout:   config.HandshakeTimeout,
 				ResponseHeaderTimeout: config.ResponseTimeout,
