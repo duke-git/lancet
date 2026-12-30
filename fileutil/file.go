@@ -293,6 +293,8 @@ func ReadFileByLine(path string) ([]string, error) {
 	defer f.Close()
 
 	scanner := bufio.NewScanner(f)
+	// the default limit of a line is 64KB
+	scanner.Buffer(nil, math.MaxInt)
 	result := make([]string, 0)
 
 	for scanner.Scan() {
