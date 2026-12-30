@@ -342,26 +342,34 @@ func Schedule(d time.Duration, fn any, args ...any) chan bool
 package main
 
 import (
-    "fmt"
-    "github.com/duke-git/lancet/v2/function"
+	"fmt"
+	"time"
+
+	"github.com/duke-git/lancet/v2/function"
 )
 
 func main() {
-    count := 0
+	executions := make(chan struct{}, 1)
+	notify := func() {
+		select {
+		case executions <- struct{}{}:
+		default:
+		}
+	}
 
-    increase := func() {
-        count++
-    }
+	stop := function.Schedule(10*time.Millisecond, notify)
+	defer close(stop)
 
-    stop := function.Schedule(2*time.Second, increase)
+	count := 0
+	for count < 2 {
+		<-executions
+		count++
+	}
 
-    time.Sleep(2 * time.Second)
-    close(stop)
+	fmt.Println(count)
 
-    fmt.Println(count)
-
-    // Output:
-    // 2
+	// Output:
+	// 2
 }
 ```
 
