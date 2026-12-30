@@ -502,6 +502,22 @@ func TestFlattenDeep(t *testing.T) {
 	expected := []string{"a", "b", "c", "d"}
 
 	assert.Equal(expected, FlattenDeep(input))
+
+	anyInput := []any{1, []any{2, []any{3, []int{4}}}, nil, "a"}
+	anyExpected := []any{1, 2, 3, 4, nil, "a"}
+
+	assert.Equal(anyExpected, FlattenDeep(anyInput))
+}
+
+func TestFlattenInterfaceElements(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestFlattenInterfaceElements")
+
+	input := []any{1, []any{2, 3}, []int{4}, nil, "a"}
+	expected := []any{1, 2, 3, 4, nil, "a"}
+
+	assert.Equal(expected, Flatten(input))
 }
 
 func TestForEach(t *testing.T) {

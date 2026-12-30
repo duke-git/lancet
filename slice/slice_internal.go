@@ -24,6 +24,15 @@ func sliceValue(slice any) reflect.Value {
 	return v
 }
 
+// unwrapInterface returns the value held by a non-nil interface value,
+// so that nested slices stored in []any elements can be detected.
+func unwrapInterface(v reflect.Value) reflect.Value {
+	if v.Kind() == reflect.Interface && !v.IsNil() {
+		return v.Elem()
+	}
+	return v
+}
+
 // sliceElemType get slice element type
 func sliceElemType(reflectType reflect.Type) reflect.Type {
 	for {
