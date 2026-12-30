@@ -647,11 +647,11 @@ func MiMeType(file any) string {
 
 	readBuffer := func(f *os.File) ([]byte, error) {
 		buffer := make([]byte, 512)
-		_, err := f.Read(buffer)
+		n, err := f.Read(buffer)
 		if err != nil {
 			return nil, err
 		}
-		return buffer, nil
+		return buffer[:n], nil
 	}
 
 	if filePath, ok := file.(string); ok {

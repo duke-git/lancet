@@ -212,7 +212,7 @@ func ExampleMiMeType() {
 	os.Remove(fname)
 
 	// Output:
-	// application/octet-stream
+	// text/plain; charset=utf-8
 }
 
 func ExampleZip() {
