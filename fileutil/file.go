@@ -913,7 +913,12 @@ func WriteMapsToCsv(filepath string, records []map[string]any, appendToExistingF
 	for _, record := range records {
 		row := make([]string, 0, len(columnHeaders))
 		for _, h := range columnHeaders {
-			row = append(row, fmt.Sprintf("%v", record[h]))
+			value, ok := record[h]
+			if !ok {
+				row = append(row, "")
+				continue
+			}
+			row = append(row, fmt.Sprintf("%v", value))
 		}
 		datasToWrite = append(datasToWrite, row)
 	}
