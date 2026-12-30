@@ -132,7 +132,11 @@ func CopyDir(srcPath string, dstPath string) error {
 		return fmt.Errorf("source path is not a directory: %s", srcPath)
 	}
 
-	err = os.MkdirAll(dstPath, 0755)
+	dstPath = filepath.Clean(dstPath)
+	if err := os.MkdirAll(filepath.Dir(dstPath), 0755); err != nil {
+		return fmt.Errorf("failed to create destination parent directory: %w", err)
+	}
+	err = os.Mkdir(dstPath, 0755)
 	if err != nil {
 		return fmt.Errorf("failed to create destination directory: %w", err)
 	}
