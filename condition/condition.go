@@ -15,6 +15,11 @@ import "reflect"
 // All other types are truthy if they are not their zero value.
 // Play: https://go.dev/play/p/ETzeDJRSvhm
 func Bool[T any](value T) bool {
+	// a nil pointer has the methods of its element type too, calling them panics
+	if rv := reflect.ValueOf(value); rv.Kind() == reflect.Ptr && rv.IsNil() {
+		return false
+	}
+
 	switch m := any(value).(type) {
 	case interface{ Bool() bool }:
 		return m.Bool()
