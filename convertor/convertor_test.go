@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"math/big"
 	"reflect"
 	"strconv"
 	"testing"
+	"time"
 	"unicode/utf8"
 	"unsafe"
 
@@ -450,6 +452,45 @@ func TestDeepClone(t *testing.T) {
 			t.Fatalf("[TestDeepClone case #%d failed] unequal objects", i)
 		}
 	}
+}
+
+func TestDeepCloneTime(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestDeepCloneTime")
+
+	now := time.Now()
+	assert.Equal(true, DeepClone(now).Equal(now))
+
+	type Timestamp time.Time
+	type Event struct {
+		CreatedAt time.Time
+		UpdatedAt *time.Time
+		SeenAt    *time.Time
+		Custom    Timestamp
+		History   []time.Time
+		ByName    map[string]time.Time
+	}
+
+	src := Event{
+		CreatedAt: now,
+		UpdatedAt: &now,
+		SeenAt:    &now,
+		Custom:    Timestamp(now),
+		History:   []time.Time{now},
+		ByName:    map[string]time.Time{"start": now},
+	}
+
+	cloned := DeepClone(src)
+	if !reflect.DeepEqual(src, cloned) {
+		t.Fatalf("expected %+v, got %+v", src, cloned)
+	}
+
+	assert.Equal(false, src.UpdatedAt == cloned.UpdatedAt)
+	assert.Equal(true, cloned.UpdatedAt == cloned.SeenAt)
+
+	*cloned.UpdatedAt = now.Add(time.Hour)
+	assert.Equal(true, src.UpdatedAt.Equal(now))
 }
 
 func TestCopyProperties(t *testing.T) {
@@ -914,5 +955,44 @@ func TestToBigInt(t *testing.T) {
 
 			assert.Equal(tt.want, got)
 		})
+	}
+}
+
+func TestToIntOverflow(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestToIntOverflow")
+
+	fits := []struct {
+		value    any
+		expected int64
+	}{
+		{uint64(math.MaxInt64), math.MaxInt64},
+		{float64(-1 << 63), math.MinInt64},
+		{float64(1 << 62), 1 << 62},
+		{-1.9, -1},
+		{float32(1e10), 10000000000},
+	}
+	for _, tt := range fits {
+		actual, err := ToInt(tt.value)
+		assert.IsNil(err)
+		assert.Equal(tt.expected, actual)
+	}
+
+	overflows := []any{
+		uint64(math.MaxInt64) + 1,
+		uint64(math.MaxUint64),
+		float64(1 << 63),
+		1e19,
+		-1e19,
+		math.Inf(1),
+		math.Inf(-1),
+		math.NaN(),
+		float32(math.Inf(1)),
+	}
+	for _, value := range overflows {
+		actual, err := ToInt(value)
+		assert.IsNotNil(err)
+		assert.Equal(int64(0), actual)
 	}
 }

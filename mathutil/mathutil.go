@@ -5,8 +5,9 @@
 package mathutil
 
 import (
-	"fmt"
 	"math"
+	"math/big"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -67,33 +68,50 @@ func Percent(val, total float64, n int) float64 {
 	if total == 0 {
 		return float64(0)
 	}
-	tmp := val / total * 100
-	result := RoundToFloat(tmp, n)
 
-	return result
+	// divide exactly: val / total * 100 in floats can land just below a half (9.0 / 2000 * 100 = 0.44999999999999996)
+	v, ok1 := new(big.Rat).SetString(strconv.FormatFloat(val, 'f', -1, 64))
+	t, ok2 := new(big.Rat).SetString(strconv.FormatFloat(total, 'f', -1, 64))
+	if !ok1 || !ok2 {
+		return RoundToFloat(val/total*100, n)
+	}
+	v.Quo(v, t)
+
+	return roundRat(v.Mul(v, big.NewRat(100, 1)), n)
 }
 
 // RoundToString round off to n decimal places.
 // Play: https://go.dev/play/p/kZwpBRAcllO
 func RoundToString[T constraints.Float | constraints.Integer](x T, n int) string {
-	tmp := math.Pow(10.0, float64(n))
-	r := math.Round(float64(x) * tmp)
-	result := strconv.FormatFloat(r/tmp, 'f', n, 64)
-	return result
+	return strconv.FormatFloat(decimalRound(x, n), 'f', n, 64)
 }
 
 // RoundToFloat round off to n decimal places.
 // Play: https://go.dev/play/p/ghyb528JRJL
 func RoundToFloat[T constraints.Float | constraints.Integer](x T, n int) float64 {
-	tmp := math.Pow(10.0, float64(n))
-	r := math.Round(float64(x) * tmp)
-	return r / tmp
+	return decimalRound(x, n)
 }
 
 // TruncRound round off n decimal places.
 // Play: https://go.dev/play/p/aumarSHIGzP
 func TruncRound[T constraints.Float | constraints.Integer](x T, n int) T {
-	floatStr := fmt.Sprintf("%."+strconv.Itoa(n+1)+"f", float64(x))
+	var bitSize int
+	switch reflect.TypeOf(x).Kind() {
+	case reflect.Float32:
+		bitSize = 32
+	case reflect.Float64:
+		bitSize = 64
+	default:
+		return x
+	}
+
+	// Use the shortest decimal form of x. Formatting with n+1 decimal places
+	// rounds that last digit, and the carry can change the kept digits
+	// (0.129999 -> "0.130" -> 0.13).
+	floatStr := strconv.FormatFloat(float64(x), 'f', -1, bitSize)
+	if n < 0 {
+		n = 0
+	}
 	temp := strings.Split(floatStr, ".")
 	var newFloat string
 	if len(temp) < 2 || n >= len(temp[1]) {
@@ -108,34 +126,114 @@ func TruncRound[T constraints.Float | constraints.Integer](x T, n int) T {
 // FloorToFloat round down to n decimal places.
 // Play: https://go.dev/play/p/vbCBrQHZEED
 func FloorToFloat[T constraints.Float | constraints.Integer](x T, n int) float64 {
-	tmp := math.Pow(10.0, float64(n))
-	r := math.Floor(float64(x) * tmp)
-	return r / tmp
+	return decimalFloorCeil(x, n, false)
 }
 
 // FloorToString round down to n decimal places.
 // Play: https://go.dev/play/p/Qk9KPd2IdDb
 func FloorToString[T constraints.Float | constraints.Integer](x T, n int) string {
-	tmp := math.Pow(10.0, float64(n))
-	r := math.Floor(float64(x) * tmp)
-	result := strconv.FormatFloat(r/tmp, 'f', n, 64)
-	return result
+	return strconv.FormatFloat(decimalFloorCeil(x, n, false), 'f', n, 64)
 }
 
 // CeilToFloat round up to n decimal places.
 // Play: https://go.dev/play/p/8hOeSADZPCo
 func CeilToFloat[T constraints.Float | constraints.Integer](x T, n int) float64 {
-	tmp := math.Pow(10.0, float64(n))
-	r := math.Ceil(float64(x) * tmp)
-	return r / tmp
+	return decimalFloorCeil(x, n, true)
 }
 
 // CeilToString round up to n decimal places.
 // Play: https://go.dev/play/p/wy5bYEyUKKG
 func CeilToString[T constraints.Float | constraints.Integer](x T, n int) string {
-	tmp := math.Pow(10.0, float64(n))
-	r := math.Ceil(float64(x) * tmp)
-	result := strconv.FormatFloat(r/tmp, 'f', n, 64)
+	return strconv.FormatFloat(decimalFloorCeil(x, n, true), 'f', n, 64)
+}
+
+// decimalFloorCeil rounds x down (or up when ceil is true) to n decimal places.
+// It works on the shortest decimal form of x, so values such as 4.35 (stored as
+// 4.3499999...) or 0.07 (stored as 0.0700000...1) are not moved by one unit.
+func decimalFloorCeil[T constraints.Float | constraints.Integer](x T, n int, ceil bool) float64 {
+	f := float64(x)
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return f
+	}
+
+	bitSize := 64
+	if reflect.TypeOf(x).Kind() == reflect.Float32 {
+		bitSize = 32
+	}
+	r, ok := new(big.Rat).SetString(strconv.FormatFloat(f, 'f', -1, bitSize))
+	if !ok {
+		return f
+	}
+
+	scale := new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(Abs(n))), nil))
+	if n >= 0 {
+		r.Mul(r, scale)
+	} else {
+		r.Quo(r, scale)
+	}
+
+	// big.Int.Div uses Euclidean division, which floors for a positive divisor.
+	q := new(big.Int).Div(r.Num(), r.Denom())
+	if ceil && !r.IsInt() {
+		q.Add(q, big.NewInt(1))
+	}
+
+	r.SetInt(q)
+	if n >= 0 {
+		r.Quo(r, scale)
+	} else {
+		r.Mul(r, scale)
+	}
+	result, _ := r.Float64()
+	return result
+}
+
+// decimalRound rounds x to n decimal places, halves away from zero like math.Round.
+// It works on the shortest decimal form of x, so values such as 1.005 (stored as
+// 1.00499999...) or 0.285 (stored as 0.28499999...) are not moved by one unit.
+func decimalRound[T constraints.Float | constraints.Integer](x T, n int) float64 {
+	f := float64(x)
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return f
+	}
+
+	bitSize := 64
+	if reflect.TypeOf(x).Kind() == reflect.Float32 {
+		bitSize = 32
+	}
+	r, ok := new(big.Rat).SetString(strconv.FormatFloat(f, 'f', -1, bitSize))
+	if !ok {
+		return f
+	}
+
+	return roundRat(r, n)
+}
+
+// roundRat rounds r to n decimal places, halves away from zero. It changes r.
+func roundRat(r *big.Rat, n int) float64 {
+	scale := new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(Abs(n))), nil))
+	if n >= 0 {
+		r.Mul(r, scale)
+	} else {
+		r.Quo(r, scale)
+	}
+
+	half := big.NewRat(1, 2)
+	if r.Sign() < 0 {
+		half.Neg(half)
+	}
+	r.Add(r, half)
+
+	// big.Int.Quo truncates toward zero, so adding a signed half rounds halves away from zero.
+	q := new(big.Int).Quo(r.Num(), r.Denom())
+
+	r.SetInt(q)
+	if n >= 0 {
+		r.Quo(r, scale)
+	} else {
+		r.Mul(r, scale)
+	}
+	result, _ := r.Float64()
 	return result
 }
 
@@ -366,23 +464,24 @@ func lcm[T constraints.Integer](a, b T) T {
 // Cos returns the cosine of the radian argument.
 // Play: https://go.dev/play/p/Sm89LoIfvFq
 func Cos(radian float64, precision ...int) float64 {
-	t := 1.0 / (2.0 * math.Pi)
-	radian *= t
-	radian -= 0.25 + math.Floor(radian+0.25)
-	radian *= 16.0 * (math.Abs(radian) - 0.5)
-	radian += 0.225 * radian * (math.Abs(radian) - 1.0)
-
+	n := 3
 	if len(precision) == 1 {
-		return TruncRound(radian, precision[0])
+		n = precision[0]
 	}
 
-	return TruncRound(radian, 3)
+	// adding 0 turns -0 into 0
+	return RoundToFloat(math.Cos(radian), n) + 0
 }
 
 // Sin returns the sine of the radian argument.
 // Play: https://go.dev/play/p/TWMQlMywDsP
 func Sin(radian float64, precision ...int) float64 {
-	return Cos((math.Pi/2)-radian, precision...)
+	n := 3
+	if len(precision) == 1 {
+		n = precision[0]
+	}
+
+	return RoundToFloat(math.Sin(radian), n) + 0
 }
 
 // Log returns the logarithm of base n.
@@ -452,9 +551,18 @@ func Combination(n, k uint) uint {
 		return 0
 	}
 
-	nFactorial := Factorial(n)
-	kFactorial := Factorial(k)
-	nMinusKFactorial := Factorial(n - k)
+	// C(n, k) == C(n, n-k), so the loop below runs min(k, n-k) times.
+	if k > n-k {
+		k = n - k
+	}
 
-	return nFactorial / (kFactorial * nMinusKFactorial)
+	// Build C(n-k+i, i) for i = 1..k. Each step is an exact integer, and dividing
+	// by the gcd first avoids the overflow of computing the factorials of n and k.
+	result := uint(1)
+	for i := uint(1); i <= k; i++ {
+		g := gcd(result, i)
+		result = result / g * ((n - k + i) / (i / g))
+	}
+
+	return result
 }

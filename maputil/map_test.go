@@ -38,6 +38,40 @@ func TestMapToStructInvalidInputs(t *testing.T) {
 	}
 }
 
+func TestMapToSliceOfStructs(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestMapToSliceOfStructs")
+
+	type address struct {
+		Number int `json:"number"`
+	}
+	type person struct {
+		Name string  `json:"name"`
+		Age  int     `json:"age"`
+		Addr address `json:"address"`
+	}
+
+	var people []person
+	err := MapTo([]map[string]string{{"name": "Ann"}, {"name": "Bob"}}, &people)
+	assert.IsNil(err)
+	assert.Equal([]person{{Name: "Ann"}, {Name: "Bob"}}, people)
+
+	err = MapTo([]any{map[string]any{"age": 28, "address": map[string]int{"number": 4}}}, &people)
+	assert.IsNil(err)
+	assert.Equal([]person{{Age: 28, Addr: address{Number: 4}}}, people)
+
+	// a nil value is an error, as it is in MapToStruct
+	for _, src := range []map[string]any{
+		{"name": nil},
+		{"address": nil},
+		{"address": map[string]any{"number": nil}},
+	} {
+		err = MapTo([]any{src}, &people)
+		assert.IsNotNil(err)
+	}
+}
+
 func TestKeys(t *testing.T) {
 	t.Parallel()
 
@@ -996,4 +1030,48 @@ func TestToMarkdownTableWithHeaderMap(t *testing.T) {
 	result := ToMarkdownTable(data, headerMap, nil)
 	fmt.Printf("%s", result)
 	// 验证中文表头是否正确显示
+}
+
+func TestToMarkdownTableDefaultColumnOrder(t *testing.T) {
+	t.Parallel()
+
+	data := []map[string]interface{}{
+		{"name": "Alice", "age": 25, "salary": 50000, "city": "Seoul"},
+		{"name": "Bob", "zip": "04524", "age": 30},
+	}
+
+	expected := "| age | city | name | salary | zip |\n" +
+		"|---|---|---|---|---|\n" +
+		"| 25 | Seoul | Alice | 50,000 |  |\n" +
+		"| 30 |  | Bob |  | 04524 |\n"
+
+	for i := 0; i < 50; i++ {
+		if result := ToMarkdownTable(data, nil, nil); result != expected {
+			t.Fatalf("call %d: expected:\n%s\ngot:\n%s", i, expected, result)
+		}
+	}
+}
+
+func TestToMarkdownTableNegativeNumbers(t *testing.T) {
+	t.Parallel()
+
+	data := []map[string]interface{}{
+		{"name": "a", "amount": -5},
+		{"name": "b", "amount": int8(-128)},
+		{"name": "c", "amount": int32(-1234567)},
+		{"name": "d", "amount": int64(-9223372036854775808)},
+		{"name": "e", "amount": 1234567},
+	}
+
+	expected := "| name | amount |\n" +
+		"|---|---|\n" +
+		"| a | -5 |\n" +
+		"| b | -128 |\n" +
+		"| c | -1,234,567 |\n" +
+		"| d | -9,223,372,036,854,775,808 |\n" +
+		"| e | 1,234,567 |\n"
+
+	if result := ToMarkdownTable(data, nil, []string{"name", "amount"}); result != expected {
+		t.Fatalf("expected:\n%s\ngot:\n%s", expected, result)
+	}
 }

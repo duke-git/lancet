@@ -195,6 +195,8 @@ func ToFloat(value any) (float64, error) {
 }
 
 // ToInt convert value to int64 value, if input is not numerical, return 0 and error.
+// A number that does not fit in an int64 (an unsigned integer above math.MaxInt64, a float
+// outside the int64 range, NaN) also returns 0 and an error.
 // Play: https://go.dev/play/p/9_h9vIt-QZ_b
 func ToInt(value any) (int64, error) {
 	v := reflect.ValueOf(value)
@@ -206,11 +208,19 @@ func ToInt(value any) (int64, error) {
 		result = v.Int()
 		return result, nil
 	case uint, uint8, uint16, uint32, uint64:
-		result = int64(v.Uint())
-		return result, nil
+		u := v.Uint()
+		if u > math.MaxInt64 {
+			return 0, fmt.Errorf("ToInt: value %d overflows int64", u)
+		}
+		return int64(u), nil
 	case float32, float64:
-		result = int64(v.Float())
-		return result, nil
+		f := v.Float()
+		// -2^63 is an int64 and 2^63 is not; both are exact as float64.
+		// Converting anything outside that range, or NaN, is undefined.
+		if math.IsNaN(f) || f < -(1<<63) || f >= 1<<63 {
+			return 0, fmt.Errorf("ToInt: value %v overflows int64", f)
+		}
+		return int64(f), nil
 	case string:
 		result, err = strconv.ParseInt(v.String(), 0, 64)
 		if err != nil {

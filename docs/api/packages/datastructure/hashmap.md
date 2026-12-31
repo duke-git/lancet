@@ -65,7 +65,7 @@ func main() {
 
 ### <span id="NewHashMapWithCapacity">NewHashMapWithCapacity</span>
 
-<p>新建指定容量和长度的HashMap指针实例.</p>
+<p>新建指定容量的空HashMap指针实例。size参数不再使用，新建的map总是没有元素。</p>
 
 <b>函数签名:</b>
 

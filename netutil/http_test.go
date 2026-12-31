@@ -249,7 +249,7 @@ func TestStructToUrlValues(t *testing.T) {
 	}
 	item1 := TodoQuery{
 		Id:     1,
-		UserId: 123,
+		UserId: 40147645,
 		Name:   "",
 		CommReq: CommReq{
 			Version: "1.0",
@@ -262,7 +262,7 @@ func TestStructToUrlValues(t *testing.T) {
 	}
 
 	assert.Equal("1", todoValues.Get("id"))
-	assert.Equal("123", todoValues.Get("userId"))
+	assert.Equal("40147645", todoValues.Get("userId"))
 	assert.Equal("", todoValues.Get("name"))
 	assert.Equal("1.0", todoValues.Get("version"))
 }

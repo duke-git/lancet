@@ -188,15 +188,13 @@ func GetTodayEndTime() string {
 // GetZeroHourTimestamp return timestamp of zero hour (timestamp of 00:00).
 // Play: https://go.dev/play/p/QmL2oIaGE3q
 func GetZeroHourTimestamp() int64 {
-	ts := time.Now().Format("2006-01-02")
-	t, _ := time.Parse("2006-01-02", ts)
-	return t.UTC().Unix() - 8*3600
+	return BeginOfDay(time.Now()).Unix()
 }
 
 // GetNightTimestamp return timestamp of zero hour (timestamp of 23:59).
 // Play: https://go.dev/play/p/UolysR3MYP1
 func GetNightTimestamp() int64 {
-	return GetZeroHourTimestamp() + 86400 - 1
+	return EndOfDay(time.Now()).Unix()
 }
 
 // FormatTimeToStr convert time to string.
@@ -240,36 +238,63 @@ func FormatStrToTime(str, format string, timezone ...string) (time.Time, error) 
 // BeginOfMinute return beginning minute time of day.
 // Play: https://go.dev/play/p/ieOLVJ9CiFT
 func BeginOfMinute(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, t.Hour(), t.Minute(), 0, 0, t.Location())
+	return t.Add(-time.Duration(t.Second())*time.Second - time.Duration(t.Nanosecond()))
 }
 
 // EndOfMinute return end minute time of day.
 // Play: https://go.dev/play/p/yrL5wGzPj4z
 func EndOfMinute(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, t.Hour(), t.Minute(), 59, int(time.Second-time.Nanosecond), t.Location())
+	return BeginOfMinute(t).Add(time.Minute - time.Nanosecond)
 }
 
 // BeginOfHour return beginning hour time of day.
 // Play: https://go.dev/play/p/GhdGFnDWpYs
 func BeginOfHour(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, t.Hour(), 0, 0, 0, t.Location())
+	start := BeginOfMinute(t).Add(-time.Duration(t.Minute()) * time.Minute)
+	// A clock change can also start partway through the hour.
+	if from, _ := t.ZoneBounds(); !from.IsZero() && from.After(start) {
+		return from
+	}
+	return start
 }
 
 // EndOfHour return end hour time of day.
 // Play: https://go.dev/play/p/6ce3j_6cVqN
 func EndOfHour(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, t.Hour(), 59, 59, int(time.Second-time.Nanosecond), t.Location())
+	next := BeginOfMinute(t).Add(time.Duration(60-t.Minute()) * time.Minute)
+	if _, until := t.ZoneBounds(); !until.IsZero() && until.Before(next) {
+		next = until
+	}
+	return next.Add(-time.Nanosecond)
 }
 
-// BeginOfDay return beginning hour time of day.
+// BeginOfDay returns the first instant of the local day.
 // Play: https://go.dev/play/p/94m_UT6cWs9
 func BeginOfDay(t time.Time) time.Time {
 	y, m, d := t.Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
+	start := time.Date(y, m, d, 0, 0, 0, 0, t.Location())
+	// When the clocks skip midnight, time.Date can land on the previous
+	// evening. The transition itself is the first instant of this day.
+	if start.Day() != d {
+		_, next := start.ZoneBounds()
+		if !next.IsZero() {
+			return next
+		}
+	}
+	// If midnight occurred twice, time.Date may pick the later occurrence.
+	if from, _ := start.ZoneBounds(); !from.IsZero() {
+		_, before := from.Add(-time.Nanosecond).Zone()
+		_, after := start.Zone()
+		if before > after {
+			first := start.Add(-time.Duration(before-after) * time.Second)
+			fy, fm, fd := first.Date()
+			h, min, sec := first.Clock()
+			if first.Before(from) && fy == y && fm == m && fd == d && h == 0 && min == 0 && sec == 0 {
+				return first
+			}
+		}
+	}
+	return start
 }
 
 // EndOfDay return end time of day.
@@ -470,10 +495,12 @@ func getCallerName() string {
 // DaysBetween returns the number of days between two times.
 // Play: https://go.dev/play/p/qD6qGb3TbOy
 func DaysBetween(start, end time.Time) int {
-	duration := end.Sub(start)
-	days := int(duration.Hours() / 24)
+	// compare wall clock times so a DST change does not shorten a day
+	end = end.In(start.Location())
+	wallStart := time.Date(start.Year(), start.Month(), start.Day(), start.Hour(), start.Minute(), start.Second(), start.Nanosecond(), time.UTC)
+	wallEnd := time.Date(end.Year(), end.Month(), end.Day(), end.Hour(), end.Minute(), end.Second(), end.Nanosecond(), time.UTC)
 
-	return days
+	return int(wallEnd.Sub(wallStart).Hours() / 24)
 }
 
 // GenerateDatetimesBetween returns a slice of strings between two times.

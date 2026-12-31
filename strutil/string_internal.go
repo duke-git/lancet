@@ -1,8 +1,8 @@
 package strutil
 
 import (
-	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 func splitIntoStrings(s string, upperCase bool) []string {
@@ -19,8 +19,10 @@ func splitIntoStrings(s string, upperCase bool) []string {
 			charType = 2
 		case isDigit(r):
 			charType = 3
-		default:
+		case unicode.IsLetter(r):
 			charType = 4
+		default:
+			charType = 5
 		}
 
 		if charType == lastCharType {
@@ -60,25 +62,22 @@ func isDigit(r rune) bool {
 	return r >= '0' && r <= '9'
 }
 
-// isLower checks if a character is lower case ('a' to 'z')
+// isLower checks if a character is a lower case letter
 func isLower(r rune) bool {
-	return r >= 'a' && r <= 'z'
+	return unicode.IsLower(r)
 }
 
-// isUpper checks if a character is upper case ('A' to 'Z')
+// isUpper checks if a character is an upper case letter
 func isUpper(r rune) bool {
-	return r >= 'A' && r <= 'Z'
+	return unicode.IsUpper(r)
 }
 
-// toLower converts a character  'A' to 'Z' to its lower case
+// toLower converts a character to its lower case
 func toLower(r rune) rune {
-	if r >= 'A' && r <= 'Z' {
-		return r + 32
-	}
-	return r
+	return unicode.ToLower(r)
 }
 
-// toLowerAll converts a character  'A' to 'Z' to its lower case
+// toLowerAll converts characters to their lower case
 func toLowerAll(rs []rune) []rune {
 	for i := range rs {
 		rs[i] = toLower(rs[i])
@@ -86,15 +85,12 @@ func toLowerAll(rs []rune) []rune {
 	return rs
 }
 
-// toUpper converts a character  'a' to 'z' to its upper case
+// toUpper converts a character to its upper case
 func toUpper(r rune) rune {
-	if r >= 'a' && r <= 'z' {
-		return r - 32
-	}
-	return r
+	return unicode.ToUpper(r)
 }
 
-// toUpperAll converts a character  'a' to 'z' to its upper case
+// toUpperAll converts characters to their upper case
 func toUpperAll(rs []rune) []rune {
 	for i := range rs {
 		rs[i] = toUpper(rs[i])
@@ -104,7 +100,8 @@ func toUpperAll(rs []rune) []rune {
 
 // padWithPosition pads string
 func padAtPosition(str string, length int, padStr string, position int) string {
-	if len(str) >= length {
+	strLen := utf8.RuneCountInString(str)
+	if strLen >= length {
 		return str
 	}
 
@@ -112,7 +109,7 @@ func padAtPosition(str string, length int, padStr string, position int) string {
 		padStr = " "
 	}
 
-	totalPad := length - len(str)
+	totalPad := length - strLen
 	startPad := 0
 
 	if position == 0 {
@@ -124,9 +121,13 @@ func padAtPosition(str string, length int, padStr string, position int) string {
 	}
 	endPad := totalPad - startPad
 
+	padRunes := []rune(padStr)
 	repeatPad := func(n int) string {
-		repeated := strings.Repeat(padStr, (n+len(padStr)-1)/len(padStr))
-		return repeated[:n]
+		out := make([]rune, n)
+		for i := range out {
+			out[i] = padRunes[i%len(padRunes)]
+		}
+		return string(out)
 	}
 
 	left := repeatPad(startPad)
@@ -145,23 +146,23 @@ func isLetter(r rune) bool {
 	// cjk char: /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]/
 
 	// hiragana and katakana (Japanese only)
-	case r >= '\u3034' && r < '\u30ff':
+	case r >= '\u3034' && r <= '\u30ff':
 		return false
 
 	// CJK unified ideographs extension A (Chinese, Japanese, and Korean)
-	case r >= '\u3400' && r < '\u4dbf':
+	case r >= '\u3400' && r <= '\u4dbf':
 		return false
 
 	// CJK unified ideographs (Chinese, Japanese, and Korean)
-	case r >= '\u4e00' && r < '\u9fff':
+	case r >= '\u4e00' && r <= '\u9fff':
 		return false
 
 	// CJK compatibility ideographs (Chinese, Japanese, and Korean)
-	case r >= '\uf900' && r < '\ufaff':
+	case r >= '\uf900' && r <= '\ufaff':
 		return false
 
 	// half-width katakana (Japanese only)
-	case r >= '\uff66' && r < '\uff9f':
+	case r >= '\uff66' && r <= '\uff9f':
 		return false
 	}
 

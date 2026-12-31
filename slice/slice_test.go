@@ -734,6 +734,29 @@ func TestReduceConcurrent(t *testing.T) {
 		}, -1)
 		assert.Equal(55, result)
 	})
+
+	t.Run("keeps chunk order", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestReduceConcurrent")
+
+		words := []string{"a", "b", "c", "d", "e", "f"}
+		result := ReduceConcurrent(words, "", func(_ int, item, agg string) string {
+			return agg + item
+		}, 3)
+		assert.Equal("abcdef", result)
+	})
+
+	t.Run("uses initial once", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestReduceConcurrent")
+
+		nums := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
+		sum := func(_ int, item, agg int) int {
+			return agg + item
+		}
+		assert.Equal(65, ReduceConcurrent(nums, 10, sum, 1))
+		assert.Equal(65, ReduceConcurrent(nums, 10, sum, 4))
+		assert.Equal(65, ReduceConcurrent(nums, 10, sum, 20))
+		assert.Equal(10, ReduceConcurrent([]int{}, 10, sum, 4))
+	})
 }
 
 func TestReduceBy(t *testing.T) {
@@ -832,6 +855,34 @@ func TestDeleteRange(t *testing.T) {
 	assert.Equal([]int{1, 2, 3, 4, 5}, DeleteRange(arr, 0, 0))
 	assert.Equal([]int{2, 3, 4, 5}, DeleteRange(arr, 0, 1))
 	assert.Equal([]int{4, 5}, DeleteRange(arr, 0, 3))
+}
+
+func TestDeleteRangeInvalidBounds(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestDeleteRangeInvalidBounds")
+
+	arr := []int{1, 2, 3, 4, 5}
+
+	// A negative end deletes nothing instead of panicking.
+	assert.Equal([]int{1, 2, 3, 4, 5}, DeleteRange(arr, 1, -1))
+	assert.Equal([]int{1, 2, 3, 4, 5}, DeleteRange(arr, -1, -1))
+
+	// A negative start is treated as 0.
+	assert.Equal([]int{3, 4, 5}, DeleteRange(arr, -1, 2))
+
+	// An end past the last element deletes up to the end of the slice.
+	assert.Equal([]int{1, 2, 3, 4}, DeleteRange(arr, 4, 9))
+	assert.Equal([]int{}, DeleteRange(arr, 0, 10))
+
+	// A start past the last element deletes nothing.
+	assert.Equal([]int{1, 2, 3, 4, 5}, DeleteRange(arr, 6, 7))
+
+	// A start after the end deletes nothing.
+	assert.Equal([]int{1, 2, 3, 4, 5}, DeleteRange(arr, 2, 1))
+
+	// The input slice is not modified.
+	assert.Equal([]int{1, 2, 3, 4, 5}, arr)
 }
 
 func TestDrop(t *testing.T) {
@@ -967,6 +1018,11 @@ func TestUnique(t *testing.T) {
 
 	assert.Equal([]int{1, 2, 3}, Unique([]int{1, 2, 2, 3}))
 	assert.Equal([]string{"a", "b", "c"}, Unique([]string{"a", "a", "b", "c"}))
+
+	// the input slice is left as it is
+	nums := []int{1, 1, 2, 3}
+	assert.Equal([]int{1, 2, 3}, Unique(nums))
+	assert.Equal([]int{1, 1, 2, 3}, nums)
 }
 
 func TestUniqueBy(t *testing.T) {
@@ -979,6 +1035,13 @@ func TestUniqueBy(t *testing.T) {
 	})
 
 	assert.Equal([]int{1, 2, 3, 4}, actual)
+
+	// the input slice is left as it is
+	nums := []int{1, 5, 2, 3}
+	assert.Equal([]int{1, 2, 3}, UniqueBy(nums, func(val int) int {
+		return val % 4
+	}))
+	assert.Equal([]int{1, 5, 2, 3}, nums)
 }
 
 func TestUniqueByField(t *testing.T) {
@@ -1142,6 +1205,32 @@ func TestSymmetricDifference(t *testing.T) {
 	assert.Equal([]int{1, 2, 3}, SymmetricDifference(s1))
 	assert.Equal([]int{3, 4}, SymmetricDifference(s1, s2))
 	assert.Equal([]int{3, 4, 5}, SymmetricDifference(s1, s2, s3))
+
+	assert.Equal([]int{}, SymmetricDifference([]int(nil), []int(nil)))
+	assert.Equal([]int{}, SymmetricDifference(s1, s1))
+	assert.Equal([]int{1, 2}, SymmetricDifference([]int{}, []int{1, 2, 1}))
+	assert.Equal([]int{3, 1, 4}, SymmetricDifference([]int{3, 2, 3, 1}, []int{2, 2, 4, 4}))
+	assert.Equal([]string{"a", "c"}, SymmetricDifference([]string{"a", "b", "b"}, []string{"b", "c", "c"}))
+
+	// Only 2 appears in all three slices. A repeated 3 cannot make up for
+	// its absence from the middle slice.
+	assert.Equal([]int{3, 1, 4}, SymmetricDifference([]int{3, 2, 3}, []int{1, 2}, []int{3, 2, 4, 1}))
+}
+
+func BenchmarkSymmetricDifference(b *testing.B) {
+	for _, size := range []int{100, 1000, 10000} {
+		b.Run(strconv.Itoa(size), func(b *testing.B) {
+			left, right := make([]int, size), make([]int, size)
+			for i := range left {
+				left[i] = i
+				right[i] = i + size/2
+			}
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				SymmetricDifference(left, right)
+			}
+		})
+	}
 }
 
 func TestReverse(t *testing.T) {
@@ -1192,6 +1281,26 @@ func TestDifferenceWith(t *testing.T) {
 	}
 
 	assert.Equal([]int{1, 5}, DifferenceWith(s1, s2, isDouble))
+}
+
+func TestDifferenceWithComparatorArguments(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestDifferenceWithComparatorArguments")
+	compared := []int{-1, -4, -5}
+	calls := 0
+	comparator := func(value, other int) bool {
+		calls++
+		if value <= 0 || other >= 0 {
+			t.Errorf("unexpected comparison: %d and %d", value, other)
+		}
+		return value == -other
+	}
+
+	assert.Equal([]int{}, DifferenceWith([]int{}, compared, comparator))
+	assert.Equal(0, calls)
+	assert.Equal([]int{3, 3}, DifferenceWith([]int{1, 3, 3, 4}, compared, comparator))
+	assert.Equal(9, calls)
 }
 
 func TestDifferenceBy(t *testing.T) {
@@ -1368,6 +1477,84 @@ func TestSortByFieldAsc(t *testing.T) {
 	assert.Equal(studentsOfSortByAge, students)
 }
 
+func TestSortByFieldPointerAsc(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestSortByFieldPointerAsc")
+
+	type student struct {
+		name string
+		age int
+	}
+
+	students := []*student{
+		{"a", 10},
+		{"b", 15},
+		{"c", 5},
+		{"d", 6},
+	}
+	studentsOfSortByAge := []*student{
+		{"c", 5},
+		{"d", 6},
+		{"a", 10},
+		{"b", 15},
+	}
+
+	err := SortByField(students, "age")
+	assert.IsNil(err)
+
+	assert.Equal(studentsOfSortByAge, students)
+}
+
+func TestSortByFieldPointerDesc(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestSortByFieldPointerDesc")
+
+	type student struct {
+		name string
+		age int
+	}
+
+	students := []*student{
+		{"a", 10},
+		{"b", 15},
+		{"c", 5},
+		{"d", 6},
+	}
+	studentsOfSortByAge := []*student{
+		{"b", 15},
+		{"a", 10},
+		{"d", 6},
+		{"c", 5},
+	}
+
+	err := SortByField(students, "age", "desc")
+	assert.IsNil(err)
+
+	assert.Equal(studentsOfSortByAge, students)
+}
+
+func TestSortByFieldNilPointer(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestSortByFieldNilPointer")
+
+	type student struct {
+		name string
+		age int
+	}
+
+	students := []*student{
+		{"a", 10},
+		nil,
+		{"c", 5},
+	}
+
+	err := SortByField(students, "age")
+	assert.Equal(true, err != nil)
+}
+
 func TestWithout(t *testing.T) {
 	t.Parallel()
 
@@ -1405,39 +1592,21 @@ func TestIndexOf(t *testing.T) {
 	assert := internal.NewAssert(t, "TestIndexOf")
 
 	arr := []string{"a", "a", "b", "c"}
-	key := fmt.Sprintf("%p", arr)
 	assert.Equal(0, IndexOf(arr, "a"))
 	assert.Equal(-1, IndexOf(arr, "d"))
-	assert.Equal(2, memoryHashCounter[key])
 
 	arr1 := []int{1, 2, 3, 4, 5}
-	key1 := fmt.Sprintf("%p", arr1)
 	assert.Equal(3, IndexOf(arr1, 4))
 	assert.Equal(-1, IndexOf(arr1, 6))
-	assert.Equal(2, memoryHashCounter[key1])
 
 	arr2 := []float64{1.1, 2.2, 3.3, 4.4, 5.5}
-	key2 := fmt.Sprintf("%p", arr2)
 	assert.Equal(2, IndexOf(arr2, 3.3))
 	assert.Equal(3, IndexOf(arr2, 4.4))
 	assert.Equal(-1, IndexOf(arr2, 6.6))
-	assert.Equal(3, memoryHashCounter[key2])
-
-	for i := 0; i < 6; i++ {
-		a := []string{"a", "b", "c"}
-		IndexOf(a, "a")
-		IndexOf(a, "b")
-	}
-	minArr := []string{"c", "b", "a"}
-	minKey := fmt.Sprintf("%p", minArr)
-	assert.Equal(0, IndexOf(minArr, "c"))
 
 	arr3 := []string{"q", "w", "e"}
-	key3 := fmt.Sprintf("%p", arr3)
 	assert.Equal(1, IndexOf(arr3, "w"))
 	assert.Equal(-1, IndexOf(arr3, "r"))
-	assert.Equal(2, memoryHashCounter[key3])
-	assert.Equal(0, memoryHashCounter[minKey])
 
 	arr4 := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
 
@@ -1453,6 +1622,38 @@ func TestIndexOf(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
+}
+
+func TestIndexOfAfterSliceChanges(t *testing.T) {
+	t.Parallel()
+
+	t.Run("shorter sub-slice", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestIndexOfAfterSliceChanges")
+
+		nums := []int{1, 2, 3}
+		assert.Equal(2, IndexOf(nums, 3))
+		assert.Equal(-1, IndexOf(nums[:2], 3))
+	})
+
+	t.Run("element changed", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestIndexOfAfterSliceChanges")
+
+		nums := []int{1, 2, 3}
+		assert.Equal(0, IndexOf(nums, 1))
+		nums[0] = 9
+		assert.Equal(0, IndexOf(nums, 9))
+		assert.Equal(-1, IndexOf(nums, 1))
+	})
+
+	t.Run("element appended", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestIndexOfAfterSliceChanges")
+
+		strs := make([]string, 0, 4)
+		strs = append(strs, "a", "b")
+		assert.Equal(1, IndexOf(strs, "b"))
+		strs = append(strs, "c")
+		assert.Equal(2, IndexOf(strs, "c"))
+	})
 }
 
 func BenchmarkIndexOfDifferentSizes(b *testing.B) {
@@ -1829,6 +2030,24 @@ func TestUniqueByConcurrent(t *testing.T) {
 	result := UniqueByConcurrent(nums, comparator, 4)
 
 	assert.Equal([]int{1, 2, 3, 4, 5, 6, 7}, result)
+
+	t.Run("duplicates by comparator in different chunks", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestUniqueByConcurrent_comparator")
+
+		words := []string{"a", "b", "A", "B", "c", "C", "B", "d"}
+		for _, numThreads := range []int{-1, 1, 2, 3, 4, 8, 20} {
+			assert.Equal([]string{"a", "b", "c", "d"}, UniqueByConcurrent(words, strings.EqualFold, numThreads))
+		}
+	})
+
+	t.Run("empty slice", func(t *testing.T) {
+		assert := internal.NewAssert(t, "TestUniqueByConcurrent_empty")
+
+		for _, numThreads := range []int{0, 1, 4} {
+			assert.Equal([]int{}, UniqueByConcurrent([]int{}, comparator, numThreads))
+			assert.Equal([]int{}, UniqueByConcurrent(nil, comparator, numThreads))
+		}
+	})
 }
 
 func TestMapConcurrent(t *testing.T) {

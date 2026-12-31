@@ -354,6 +354,7 @@ func (c *CopyOnWriteList[T]) ForEach(f func(T)) {
 func (c *CopyOnWriteList[T]) Sort(compare func(o1 T, o2 T) bool) {
 	lock := c.lock
 	lock.Lock()
+	defer lock.Unlock()
 	list := c.getList()
 
 	sort.Slice(list, func(i, j int) bool {
@@ -374,6 +375,5 @@ func (c *CopyOnWriteList[T]) SubList(start int, end int) (newList []T) {
 	}
 	newList = make([]T, end-start)
 	copy(newList, list[start:end])
-	c.setList(newList)
 	return
 }

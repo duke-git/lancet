@@ -7,7 +7,9 @@ import (
 	"errors"
 	"math/rand"
 	"regexp"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -15,7 +17,10 @@ import (
 )
 
 // used in `Shuffle` function
-var rng = rand.New(rand.NewSource(int64(time.Now().UnixNano())))
+var (
+	rng   = rand.New(rand.NewSource(int64(time.Now().UnixNano())))
+	rngMu sync.Mutex
+)
 
 // CamelCase coverts string to camelCase string. Non letters and numbers will be ignored.
 // Play: https://go.dev/play/p/9eXP3tn2tUy
@@ -95,6 +100,7 @@ func LowerFirst(s string) string {
 
 // Pad pads string on the left and right side if it's shorter than size.
 // Padding characters are truncated if they exceed size.
+// The size and the padding are counted in runes, not bytes.
 // Play: https://go.dev/play/p/NzImQq-VF8q
 func Pad(source string, size int, padStr string) string {
 	return padAtPosition(source, size, padStr, 0)
@@ -102,6 +108,7 @@ func Pad(source string, size int, padStr string) string {
 
 // PadStart pads string on the left side if it's shorter than size.
 // Padding characters are truncated if they exceed size.
+// The size and the padding are counted in runes, not bytes.
 // Play: https://go.dev/play/p/xpTfzArDfvT
 func PadStart(source string, size int, padStr string) string {
 	return padAtPosition(source, size, padStr, 1)
@@ -109,6 +116,7 @@ func PadStart(source string, size int, padStr string) string {
 
 // PadEnd pads string on the right side if it's shorter than size.
 // Padding characters are truncated if they exceed size.
+// The size and the padding are counted in runes, not bytes.
 // Play: https://go.dev/play/p/9xP8rN0vz--
 func PadEnd(source string, size int, padStr string) string {
 	return padAtPosition(source, size, padStr, 2)
@@ -321,7 +329,7 @@ func Substring(s string, offset int, length uint) string {
 	}
 	end := offset + int(length)
 
-	return strings.ReplaceAll(string(rs[offset:end]), "\x00", "")
+	return string(rs[offset:end])
 }
 
 // SplitWords splits a string into words, word only contains alphabetic characters.
@@ -489,15 +497,29 @@ func IndexOffset(str string, substr string, idxFrom int) int {
 	return -1
 }
 
-// ReplaceWithMap returns a copy of `str`,
-// which is replaced by a map in unordered way, case-sensitively.
+// ReplaceWithMap returns a copy of `str` with every key of `replaces` replaced
+// by its value, case-sensitively. `str` is scanned once from left to right and
+// replaced text is not searched again. Where several keys match at the same
+// position, the longest one is used.
 // Play: https://go.dev/play/p/h3t7CNj2Vvu
 func ReplaceWithMap(str string, replaces map[string]string) string {
-	for k, v := range replaces {
-		str = strings.ReplaceAll(str, k, v)
+	keys := make([]string, 0, len(replaces))
+	for k := range replaces {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if len(keys[i]) != len(keys[j]) {
+			return len(keys[i]) > len(keys[j])
+		}
+		return keys[i] < keys[j]
+	})
+
+	oldnew := make([]string, 0, 2*len(keys))
+	for _, k := range keys {
+		oldnew = append(oldnew, k, replaces[k])
 	}
 
-	return str
+	return strings.NewReplacer(oldnew...).Replace(str)
 }
 
 // SplitAndTrim splits string `str` by a string `delimiter` to a slice,
@@ -547,9 +569,11 @@ func Trim(str string, characterMask ...string) string {
 
 // HideString hide some chars in source string with param `replaceChar`.
 // replace range is origin[start : end]. [start, end)
+// start and end are rune (character) indexes, not byte indexes.
 // Play: https://go.dev/play/p/pzbaIVCTreZ)
 func HideString(origin string, start, end int, replaceChar string) string {
-	size := len(origin)
+	runes := []rune(origin)
+	size := len(runes)
 
 	if start > size-1 || start < 0 || end < 0 || start > end {
 		return origin
@@ -563,8 +587,8 @@ func HideString(origin string, start, end int, replaceChar string) string {
 		return origin
 	}
 
-	startStr := origin[0:start]
-	endStr := origin[end:size]
+	startStr := string(runes[0:start])
+	endStr := string(runes[end:size])
 
 	replaceSize := end - start
 	replaceStr := strings.Repeat(replaceChar, replaceSize)
@@ -599,6 +623,7 @@ func ContainsAny(str string, substrs []string) bool {
 var (
 	whitespaceRegexMatcher     *regexp.Regexp = regexp.MustCompile(`\s`)
 	mutiWhitespaceRegexMatcher *regexp.Regexp = regexp.MustCompile(`[[:space:]]{2,}|[\s\p{Zs}]{2,}`)
+	templatePlaceholderMatcher *regexp.Regexp = regexp.MustCompile(`\{(\w+)\}`)
 )
 
 // RemoveWhiteSpace remove whitespace characters from a string.
@@ -690,9 +715,12 @@ func Ellipsis(str string, length int) string {
 }
 
 // Shuffle the order of characters of given string.
+// It is safe for concurrent use.
 // Play: https://go.dev/play/p/iStFwBwyGY7
 func Shuffle(str string) string {
 	runes := []rune(str)
+	rngMu.Lock()
+	defer rngMu.Unlock()
 
 	for i := len(runes) - 1; i > 0; i-- {
 		j := rng.Intn(i + 1)
@@ -736,9 +764,7 @@ func Rotate(str string, shift int) string {
 // the result will be "Hello, world!".
 // Play: https://go.dev/play/p/cXSuFvyZqv9
 func TemplateReplace(template string, data map[string]string) string {
-	re := regexp.MustCompile(`\{(\w+)\}`)
-
-	result := re.ReplaceAllStringFunc(template, func(s string) string {
+	result := templatePlaceholderMatcher.ReplaceAllStringFunc(template, func(s string) string {
 		key := strings.Trim(s, "{}")
 		if val, ok := data[key]; ok {
 			return val
@@ -762,15 +788,22 @@ func RegexMatchAllGroups(pattern, str string) [][]string {
 }
 
 // ExtractContent extracts the content between the start and end strings in the source string.
+// It returns an empty slice when start and end are both empty.
 // Play: https://go.dev/play/p/Ay9UIk7Rum9
 func ExtractContent(str, start, end string) []string {
 	result := []string{}
 
+	// With both delimiters empty every cut succeeds without consuming any
+	// of str, so the loop below would never end.
+	if start == "" && end == "" {
+		return result
+	}
+
 	for {
 		if _, after, ok := strings.Cut(str, start); ok {
-			if before, _, ok := strings.Cut(after, end); ok {
+			if before, rest, ok := strings.Cut(after, end); ok {
 				result = append(result, before)
-				str = after
+				str = rest
 			} else {
 				break
 			}

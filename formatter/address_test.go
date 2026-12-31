@@ -256,6 +256,49 @@ func TestParsePersonInfo(t *testing.T) {
 	}
 }
 
+func TestParsePersonInfoUnlabeledKeywords(t *testing.T) {
+	// Labels without a colon must be removed whole, the same way on every call.
+	tests := []struct {
+		input string
+		want  AddressInfo
+	}{
+		{
+			input: "收货人张三 手机号码13800138000 收货地址北京市朝阳区建国路1号",
+			want:  AddressInfo{Name: "张三", Mobile: "13800138000", Addr: "北京市朝阳区建国路1号"},
+		},
+		{
+			input: "收件人李四 联系电话13900139000 身份证号码11010119900101123X 天津市河西区友谊路20号",
+			want:  AddressInfo{Name: "李四", Mobile: "13900139000", IDN: "11010119900101123X", Addr: "天津市河西区友谊路20号"},
+		},
+		{
+			// A label glued to the number is not a name.
+			input: "联系电话13900139000 身份证号码11010119900101123X 邮编100000 天津市河西区",
+			want:  AddressInfo{Mobile: "13900139000", IDN: "11010119900101123X", Postcode: "100000", Addr: "天津市河西区"},
+		},
+		{
+			input: "姓名张三13800138000 北京市朝阳区建国路1号",
+			want:  AddressInfo{Name: "张三", Mobile: "13800138000", Addr: "北京市朝阳区建国路1号"},
+		},
+		{
+			// An ID number glued to a name or a label is not a phone number.
+			input: "张三110101199001011234北京市朝阳区建国路1号",
+			want:  AddressInfo{Name: "张三", IDN: "110101199001011234", Addr: "北京市朝阳区建国路1号"},
+		},
+		{
+			input: "身份证号11010119900101123X 北京市朝阳区建国路1号",
+			want:  AddressInfo{IDN: "11010119900101123X", Addr: "北京市朝阳区建国路1号"},
+		},
+	}
+
+	for _, tt := range tests {
+		for i := 0; i < 100; i++ {
+			if got := ParsePersonInfo(tt.input); *got != tt.want {
+				t.Fatalf("call %d: ParsePersonInfo(%q) = %+v, want %+v", i, tt.input, *got, tt.want)
+			}
+		}
+	}
+}
+
 func TestFuzz(t *testing.T) {
 	tests := []struct {
 		name  string

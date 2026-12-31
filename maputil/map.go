@@ -642,19 +642,27 @@ func convertMap(src reflect.Value, dst reflect.Value) error {
 		if index, ok := exist[key.String()]; ok {
 			v := dst.Field(index)
 
+			srcValue := src.MapIndex(key)
+			if srcValue.Kind() == reflect.Ptr || srcValue.Kind() == reflect.Interface {
+				srcValue = srcValue.Elem()
+			}
+			if !srcValue.IsValid() {
+				return fmt.Errorf("Map value type don't match struct field type")
+			}
+
 			if v.Kind() == reflect.Struct {
-				err := convertMap(src.MapIndex(key), v)
+				err := convertMap(srcValue, v)
 				if err != nil {
 					return err
 				}
 			} else {
 				if v.CanSet() {
-					if v.Type() == src.MapIndex(key).Elem().Type() {
-						v.Set(src.MapIndex(key).Elem())
-					} else if src.MapIndex(key).Elem().CanConvert(v.Type()) {
-						v.Set(src.MapIndex(key).Elem().Convert(v.Type()))
-					} else if f, ok := mapHandlers[src.MapIndex(key).Elem().Kind()]; ok && f != nil {
-						err := f(src.MapIndex(key).Elem(), v)
+					if v.Type() == srcValue.Type() {
+						v.Set(srcValue)
+					} else if srcValue.CanConvert(v.Type()) {
+						v.Set(srcValue.Convert(v.Type()))
+					} else if f, ok := mapHandlers[srcValue.Kind()]; ok && f != nil {
+						err := f(srcValue, v)
 						if err != nil {
 							return err
 						}
@@ -706,10 +714,18 @@ func ToMarkdownTable(data []map[string]interface{}, headerMap map[string]string,
 		headers = make([]string, len(columnOrder))
 		copy(headers, columnOrder)
 	} else {
-		// 否则按自然顺序提取headers
+		// 否则按每行键的字典序提取headers
 		seen := make(map[string]bool)
 		for _, row := range data {
+			// Map iteration order is random, so visit the keys of each row in sorted
+			// order to get the same columns in the same order on every call.
+			keys := make([]string, 0, len(row))
 			for k := range row {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+
+			for _, k := range keys {
 				if !seen[k] {
 					seen[k] = true
 					headers = append(headers, k)
@@ -814,7 +830,11 @@ func commaInt64(n int64) string {
 	if neg {
 		n = -n
 	}
-	s := strconv.FormatInt(n, 10)
+	// uint64(n) is also right for math.MinInt64, whose negation overflows
+	s := strconv.FormatUint(uint64(n), 10)
+	if neg {
+		return "-" + addCommas(s)
+	}
 	return addCommas(s)
 }
 

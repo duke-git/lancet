@@ -103,15 +103,15 @@ func (cm *ConcurrentMap[K, V]) Delete(key K) {
 func (cm *ConcurrentMap[K, V]) GetAndDelete(key K) (actual V, ok bool) {
 	shard := cm.getShard(key)
 
-	cm.locks[shard].RLock()
+	// hold the write lock from the read to the delete, so only one caller
+	// gets the value
+	cm.locks[shard].Lock()
 	if actual, ok = cm.maps[shard][key]; ok {
-		cm.locks[shard].RUnlock()
-		cm.Delete(key)
-		return
+		delete(cm.maps[shard], key)
 	}
-	cm.locks[shard].RUnlock()
+	cm.locks[shard].Unlock()
 
-	return actual, false
+	return actual, ok
 }
 
 // Has checks if map has the value for a key.

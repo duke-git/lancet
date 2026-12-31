@@ -262,6 +262,69 @@ func TestZipAndUnZip(t *testing.T) {
 	os.RemoveAll(unZipPath)
 }
 
+func TestZipReportsUnreadableFileInSubfolder(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a file the current user cannot read")
+	}
+	assert := internal.NewAssert(t, "TestZipReportsUnreadableFileInSubfolder")
+
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "sub")
+	assert.IsNil(os.Mkdir(sub, 0755))
+	secret := filepath.Join(sub, "secret.txt")
+	assert.IsNil(os.WriteFile(secret, []byte("secret"), 0000))
+
+	err := Zip(dir, filepath.Join(t.TempDir(), "out.zip"))
+	assert.IsNotNil(err)
+}
+
+func TestZipKeepsEmptyFoldersAndFileModes(t *testing.T) {
+	assert := internal.NewAssert(t, "TestZipKeepsEmptyFoldersAndFileModes")
+
+	dir := filepath.Join(t.TempDir(), "app")
+	assert.IsNil(os.MkdirAll(filepath.Join(dir, "bin"), 0755))
+	assert.IsNil(os.MkdirAll(filepath.Join(dir, "data", "logs"), 0755))
+	assert.IsNil(os.WriteFile(filepath.Join(dir, "bin", "run.sh"), []byte("#!/bin/sh"), 0700))
+	assert.IsNil(os.WriteFile(filepath.Join(dir, "secret.txt"), []byte("secret"), 0600))
+
+	zipFile := filepath.Join(t.TempDir(), "app.zip")
+	assert.IsNil(Zip(dir, zipFile))
+
+	unZipPath := t.TempDir()
+	assert.IsNil(UnZip(zipFile, unZipPath))
+
+	assert.Equal(true, IsDir(filepath.Join(unZipPath, "data", "logs")))
+
+	content, err := ReadFileToString(filepath.Join(unZipPath, "bin", "run.sh"))
+	assert.IsNil(err)
+	assert.Equal("#!/bin/sh", content)
+
+	if runtime.GOOS != "windows" {
+		mode, err := FileMode(filepath.Join(unZipPath, "bin", "run.sh"))
+		assert.IsNil(err)
+		assert.Equal(os.FileMode(0700), mode)
+
+		mode, err = FileMode(filepath.Join(unZipPath, "secret.txt"))
+		assert.IsNil(err)
+		assert.Equal(os.FileMode(0600), mode)
+	}
+}
+
+func TestZipSkipsEmptyFolderRejectedByUnZip(t *testing.T) {
+	assert := internal.NewAssert(t, "TestZipSkipsEmptyFolderRejectedByUnZip")
+
+	dir := filepath.Join(t.TempDir(), "app")
+	assert.IsNil(os.MkdirAll(filepath.Join(dir, "..cache"), 0755))
+	assert.IsNil(os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644))
+
+	zipFile := filepath.Join(t.TempDir(), "app.zip")
+	assert.IsNil(Zip(dir, zipFile))
+
+	unZipPath := t.TempDir()
+	assert.IsNil(UnZip(zipFile, unZipPath))
+	assert.Equal(true, IsExist(filepath.Join(unZipPath, "a.txt")))
+}
+
 func TestZipAppendEntry(t *testing.T) {
 	assert := internal.NewAssert(t, "TestZipAppendEntry")
 
@@ -501,6 +564,31 @@ func TestWriteMapsToCsv(t *testing.T) {
 	assert.Equal("female", content[1][2])
 }
 
+func TestWriteMapsToCsvEmptyRecords(t *testing.T) {
+	assert := internal.NewAssert(t, "TestWriteMapsToCsvEmptyRecords")
+	path := filepath.Join(t.TempDir(), "empty.csv")
+
+	assert.IsNil(WriteMapsToCsv(path, nil, false, ','))
+	content, err := os.ReadFile(path)
+	assert.IsNil(err)
+	assert.Equal("", string(content))
+
+	assert.IsNil(WriteMapsToCsv(path, nil, false, ',', []string{"Name", "Age"}))
+	content, err = os.ReadFile(path)
+	assert.IsNil(err)
+	assert.Equal("Name,Age\n", string(content))
+
+	assert.IsNil(WriteMapsToCsv(path, []map[string]any{}, true, ','))
+	content, err = os.ReadFile(path)
+	assert.IsNil(err)
+	assert.Equal("Name,Age\n", string(content))
+
+	assert.IsNil(WriteMapsToCsv(path, []map[string]any{}, false, ','))
+	content, err = os.ReadFile(path)
+	assert.IsNil(err)
+	assert.Equal("", string(content))
+}
+
 func TestWriteStringToFile(t *testing.T) {
 	assert := internal.NewAssert(t, "TestWriteStringToFile")
 
@@ -680,6 +768,49 @@ func TestParallelChunkRead(t *testing.T) {
 	}
 
 	assert.Equal(2, totalLines)
+}
+
+func TestParallelChunkReadPreservesCompleteLines(t *testing.T) {
+	const chunkSize = 1024 * 1024
+	for _, firstLineLength := range []int{chunkSize - 2, chunkSize - 1} {
+		want := []string{
+			strings.Repeat("a", firstLineLength),
+			"é split across a chunk boundary",
+			strings.Repeat("b", 2*chunkSize+19),
+			"",
+			"last line without newline",
+		}
+		path := filepath.Join(t.TempDir(), "large.txt")
+		if err := os.WriteFile(path, []byte(strings.Join(want, "\n")), 0600); err != nil {
+			t.Fatal(err)
+		}
+		for _, workers := range []int{1, 4} {
+			t.Run(fmt.Sprintf("firstLine=%d/workers=%d", firstLineLength, workers), func(t *testing.T) {
+				linesCh := make(chan []string, workers)
+				errCh := make(chan error, 1)
+				go func() { errCh <- ParallelChunkRead(path, linesCh, 1, workers) }()
+				counts := make(map[string]int)
+				total := 0
+				for lines := range linesCh {
+					for _, line := range lines {
+						counts[line]++
+						total++
+					}
+				}
+				if err := <-errCh; err != nil {
+					t.Fatal(err)
+				}
+				if total != len(want) {
+					t.Errorf("read %d lines, want %d", total, len(want))
+				}
+				for _, line := range want {
+					if counts[line] != 1 {
+						t.Errorf("line with %d bytes appeared %d times, want 1", len(line), counts[line])
+					}
+				}
+			})
+		}
+	}
 }
 
 func TestChunkRead(t *testing.T) {

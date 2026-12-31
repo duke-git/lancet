@@ -10,19 +10,10 @@ import (
 	"reflect"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/duke-git/lancet/v2/random"
 	"golang.org/x/exp/constraints"
-)
-
-// Create a static variable to store the hash table.
-// This variable has the same lifetime as the entire program and can be shared by functions that are called more than once.
-var (
-	memoryHashMap     = make(map[string]map[any]int)
-	memoryHashCounter = make(map[string]int)
-	muForMemoryHash   sync.RWMutex
 )
 
 // Contain check if the target value is in the slice or not.
@@ -206,21 +197,7 @@ func DifferenceBy[T comparable](slice []T, comparedSlice []T, iteratee func(inde
 // The comparator is invoked with two arguments: (arrVal, othVal).
 // Play: https://go.dev/play/p/v2U2deugKuV
 func DifferenceWith[T any](slice []T, comparedSlice []T, comparator func(item1, item2 T) bool) []T {
-	getIndex := func(arr []T, item T, comparison func(v1, v2 T) bool) int {
-		for i, v := range arr {
-			if comparison(item, v) {
-				return i
-			}
-		}
-		return -1
-	}
-
 	result := make([]T, 0, len(slice))
-
-	comparedMap := make(map[int]T, len(comparedSlice))
-	for _, v := range comparedSlice {
-		comparedMap[getIndex(comparedSlice, v, comparator)] = v
-	}
 
 	for _, v := range slice {
 		found := false
@@ -736,7 +713,22 @@ func zeroValue[T any]() T {
 // DeleteRange delete the element of slice from start index to end index（exclude).
 // Play: https://go.dev/play/p/945HwiNrnle
 func DeleteRange[T any](slice []T, start, end int) []T {
-	result := make([]T, 0, len(slice)-(end-start))
+	// Clamp the bounds to the slice, so out-of-range indexes do not panic.
+	size := len(slice)
+	if start < 0 {
+		start = 0
+	}
+	if start > size {
+		start = size
+	}
+	if end > size {
+		end = size
+	}
+	if end < start {
+		end = start
+	}
+
+	result := make([]T, 0, size-(end-start))
 
 	for i := 0; i < start; i++ {
 		result = append(result, slice[i])
@@ -871,7 +863,7 @@ func Unique[T comparable](slice []T) []T {
 	}
 
 	seen := make(map[T]struct{}, len(slice))
-	result := slice[:0]
+	result := make([]T, 0, len(slice))
 
 	for _, item := range slice {
 		if _, exists := seen[item]; !exists {
@@ -892,7 +884,7 @@ func UniqueBy[T any, U comparable](slice []T, iteratee func(item T) U) []T {
 	}
 
 	seen := make(map[U]struct{}, len(slice))
-	result := slice[:0]
+	result := make([]T, 0, len(slice))
 
 	for _, item := range slice {
 		key := iteratee(item)
@@ -1045,7 +1037,8 @@ func Intersection[T comparable](slices ...[]T) []T {
 	return result
 }
 
-// SymmetricDifference oppoiste operation of intersection function.
+// SymmetricDifference returns the unique values that are not present in every
+// slice, in first-seen order. A single slice returns its unique values.
 // Play: https://go.dev/play/p/h42nJX5xMln
 func SymmetricDifference[T comparable](slices ...[]T) []T {
 	if len(slices) == 0 {
@@ -1057,21 +1050,29 @@ func SymmetricDifference[T comparable](slices ...[]T) []T {
 		return Unique(result)
 	}
 
-	result := make([]T, 0)
-
-	intersectSlice := Intersection(slices...)
-
-	for i := 0; i < len(slices); i++ {
-		slice := slices[i]
+	// next[v] is the first slice in which we have not seen v. Duplicates
+	// cannot advance it twice, and a value missing from a slice stays behind.
+	next := make(map[T]int)
+	for i, slice := range slices {
 		for _, v := range slice {
-			if !Contain(intersectSlice, v) {
-				result = append(result, v)
+			if next[v] == i {
+				next[v] = i + 1
 			}
 		}
-
 	}
 
-	return Unique(result)
+	// Skip values present in every slice. Mark emitted values the same way
+	// so only their first occurrence is kept, in input order.
+	result := make([]T, 0)
+	for _, slice := range slices {
+		for _, v := range slice {
+			if next[v] != len(slices) {
+				result = append(result, v)
+				next[v] = len(slices)
+			}
+		}
+	}
+	return result
 }
 
 // Reverse return slice of element order is reversed to the given slice.
@@ -1207,7 +1208,8 @@ func SortByField[T any](slice []T, field string, sortType ...string) error {
 	sv := sliceValue(slice)
 	t := sv.Type().Elem()
 
-	if t.Kind() == reflect.Ptr {
+	isPtr := t.Kind() == reflect.Ptr
+	if isPtr {
 		t = t.Elem()
 	}
 	if t.Kind() != reflect.Struct {
@@ -1257,10 +1259,18 @@ func SortByField[T any](slice []T, field string, sortType ...string) error {
 		return fmt.Errorf("field type %s not supported", sf.Type)
 	}
 
+	if isPtr {
+		for i := 0; i < sv.Len(); i++ {
+			if sv.Index(i).IsNil() {
+				return fmt.Errorf("slice element at index %d is nil", i)
+			}
+		}
+	}
+
 	sort.Slice(slice, func(i, j int) bool {
 		a := sv.Index(i)
 		b := sv.Index(j)
-		if t.Kind() == reflect.Ptr {
+		if isPtr {
 			a = a.Elem()
 			b = b.Elem()
 		}
@@ -1293,66 +1303,12 @@ func Without[T comparable](slice []T, items ...T) []T {
 // IndexOf returns the index at which the first occurrence of an item is found in a slice or return -1 if the item cannot be found.
 // Play: https://go.dev/play/p/MRN1f0FpABb
 func IndexOf[T comparable](arr []T, val T) int {
-	limit := 10
-	// gets the hash value of the array as the key of the hash table.
-	key := fmt.Sprintf("%p", arr)
-
-	muForMemoryHash.RLock()
-	// determines whether the hash table is empty. If so, the hash table is created.
-	if memoryHashMap[key] == nil {
-
-		muForMemoryHash.RUnlock()
-		muForMemoryHash.Lock()
-
-		if memoryHashMap[key] == nil {
-			memoryHashMap[key] = make(map[any]int)
-			// iterate through the array, adding the value and index of each element to the hash table.
-			for i := len(arr) - 1; i >= 0; i-- {
-				memoryHashMap[key][arr[i]] = i
-			}
+	for i, v := range arr {
+		if v == val {
+			return i
 		}
-
-		muForMemoryHash.Unlock()
-	} else {
-		muForMemoryHash.RUnlock()
 	}
 
-	muForMemoryHash.Lock()
-	// update the hash table counter.
-	memoryHashCounter[key]++
-	muForMemoryHash.Unlock()
-
-	// use the hash table to find the specified value. If found, the index is returned.
-	muForMemoryHash.RLock()
-	index, ok := memoryHashMap[key][val]
-	muForMemoryHash.RUnlock()
-
-	if ok {
-		muForMemoryHash.RLock()
-		// calculate the memory usage of the hash table.
-		size := len(memoryHashMap)
-		muForMemoryHash.RUnlock()
-
-		// If the memory usage of the hash table exceeds the memory limit, the hash table with the lowest counter is cleared.
-		if size > limit {
-			muForMemoryHash.Lock()
-			var minKey string
-			var minVal int
-			for k, v := range memoryHashCounter {
-				if k == key {
-					continue
-				}
-				if minVal == 0 || v < minVal {
-					minKey = k
-					minVal = v
-				}
-			}
-			delete(memoryHashMap, minKey)
-			delete(memoryHashCounter, minKey)
-			muForMemoryHash.Unlock()
-		}
-		return index
-	}
 	return -1
 }
 

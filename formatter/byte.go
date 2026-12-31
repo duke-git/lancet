@@ -59,6 +59,7 @@ var (
 	}
 
 	binaryByteMap = map[string]uint64{
+		"b":   unitBiB,
 		"bi":  unitBiB,
 		"kib": unitKiB,
 		"mib": unitMiB,
@@ -92,7 +93,7 @@ func DecimalBytes(size float64, precision ...int) string {
 		pointPosition = precision[0]
 	}
 
-	size, unit := calculateByteSize(size, 1000.0, decimalByteUnits)
+	size, unit := calculateRoundedByteSize(size, 1000.0, decimalByteUnits, pointPosition)
 
 	return roundToToString(size, pointPosition) + unit
 }
@@ -106,7 +107,7 @@ func BinaryBytes(size float64, precision ...int) string {
 		pointPosition = precision[0]
 	}
 
-	size, unit := calculateByteSize(size, 1024.0, binaryByteUnits)
+	size, unit := calculateRoundedByteSize(size, 1024.0, binaryByteUnits, pointPosition)
 
 	return roundToToString(size, pointPosition) + unit
 }
@@ -119,6 +120,21 @@ func calculateByteSize(size float64, base float64, byteUnits []string) (float64,
 		i++
 	}
 	return size, byteUnits[i]
+}
+
+// calculateRoundedByteSize works like calculateByteSize, but moves to the next unit
+// when the value rounds up to the base at the given (non-negative) precision (e.g. 999999 bytes
+// with precision 2 gives 1MB instead of 1000KB).
+func calculateRoundedByteSize(size float64, base float64, byteUnits []string, precision int) (float64, string) {
+	size, unit := calculateByteSize(size, base, byteUnits)
+	i := 0
+	for byteUnits[i] != unit {
+		i++
+	}
+	if precision >= 0 && i < len(byteUnits)-1 && mathutil.RoundToFloat(size, precision) >= base {
+		return size / base, byteUnits[i+1]
+	}
+	return size, unit
 }
 
 func roundToToString(x float64, max ...int) string {
@@ -177,30 +193,37 @@ func parseBytes(s string, kind string) (uint64, error) {
 		num = strings.Replace(num, ",", "", -1)
 	}
 
-	f, err := strconv.ParseFloat(num, 64)
-	if err != nil {
-		return 0, err
+	whole, fraction, hasDot := strings.Cut(num, ".")
+	if hasDot && whole == "" {
+		whole = "0"
+	}
+	n, err := strconv.ParseUint(whole, 10, 64)
+	// Keep ParseFloat's syntax and range errors without parsing valid integers twice.
+	if hasDot || err != nil {
+		if _, parseErr := strconv.ParseFloat(num, 64); parseErr != nil {
+			return 0, parseErr
+		}
 	}
 
-	extra := strings.ToLower(strings.TrimSpace(s[lastDigit:]))
-
+	units := binaryByteMap
 	if kind == "decimal" {
-		if m, ok := decimalByteMap[extra]; ok {
-			f *= float64(m)
-			if f >= math.MaxUint64 {
-				return 0, fmt.Errorf("too large: %v", s)
-			}
-			return uint64(f), nil
-		}
-	} else {
-		if m, ok := binaryByteMap[extra]; ok {
-			f *= float64(m)
-			if f >= math.MaxUint64 {
-				return 0, fmt.Errorf("too large: %v", s)
-			}
-			return uint64(f), nil
-		}
+		units = decimalByteMap
+	}
+	extra := strings.ToLower(strings.TrimSpace(s[lastDigit:]))
+	unit, ok := units[extra]
+	if !ok {
+		return 0, fmt.Errorf("unhandled size name: %v", extra)
 	}
 
-	return 0, fmt.Errorf("unhandled size name: %v", extra)
+	var carry uint64
+	// Scale fractional digits from right to left, keeping only whole bytes.
+	// carry < unit <= 1 EiB, so each intermediate value is below 10 * 2^60.
+	for i := len(fraction) - 1; i >= 0; i-- {
+		carry = (uint64(fraction[i]-'0')*unit + carry) / 10
+	}
+
+	if err != nil || n > (math.MaxUint64-carry)/unit {
+		return 0, fmt.Errorf("too large: %v", s)
+	}
+	return n*unit + carry, nil
 }

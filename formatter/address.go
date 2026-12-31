@@ -98,6 +98,33 @@ func ParseCNAddress(str string, withUser bool) *AddressInfo {
 	return result
 }
 
+// Patterns used by ParsePersonInfo, compiled once instead of on every call.
+var (
+	labeledNameMatcher   = regexp.MustCompile(`(?:姓名|收货人|收件人)[：:]\s*([^\s\d\n]+)`)
+	labeledPhoneMatcher  = regexp.MustCompile(`(?:电话|手机号码|手机|联系电话)[：:]\s*([\d\-]+)`)
+	labeledRegionMatcher = regexp.MustCompile(`所在地区[：:]\s*([^\n]+)`)
+	labeledAddrMatcher   = regexp.MustCompile(`(?:详细地址|收货地址|地址)[：:]\s*([^\n]+)`)
+	compactPersonMatcher = regexp.MustCompile(`^([\x{4e00}-\x{9fa5}]{2,4})(\d{7,12})(.*)$`)
+	compactIDCardMatcher = regexp.MustCompile(`^([\x{4e00}-\x{9fa5}]{2,4})(\d{17}[\dXx])([^\d\n].*)?$`)
+	spaceRunMatcher      = regexp.MustCompile(`\s{1,}`)
+	landlineMatcher      = regexp.MustCompile(`(\d{3,4})-(\d{6,8})`)
+	idCardMatcher        = regexp.MustCompile(`\d{18}|\d{17}[Xx]`)
+	mobileMatcher        = regexp.MustCompile(`\d{7,12}`)
+	postcodeMatcher      = regexp.MustCompile(`\d{6}`)
+)
+
+// personLabelReplacer replaces the keywords left in a ParsePersonInfo input with spaces.
+// At each position it tries the keys in argument order, so keep a label before any shorter
+// label it starts with (收货人 before 收货, 手机号码 before 手机).
+var personLabelReplacer = strings.NewReplacer(
+	"收货地址", " ", "详细地址", " ", "地址", " ", "收货人", " ",
+	"收件人", " ", "收货", " ", "所在地区", " ", "邮编", " ",
+	"电话", " ", "手机号码", " ", "身份证号码", " ", "身份证号", " ",
+	"身份证", " ", "姓名", " ", "联系电话", " ", "手机", " ",
+	"：", " ", ":", " ", "；", " ", ";", " ",
+	"，", " ", ",", " ", "。", " ", "\n", " ", "\r", " ",
+)
+
 // ParsePersonInfo extracts user information (name, phone, ID card, postal code) from an address string.
 // It separates personal information from the address, supporting various formats:
 // - Labeled format: "Name: xxx Phone: xxx Address: xxx"
@@ -115,77 +142,65 @@ func ParsePersonInfo(str string) *AddressInfo {
 
 	// 先尝试提取带标签的信息
 	// 提取姓名 (支持: 姓名:xxx, 收货人:xxx, 收件人:xxx)
-	nameRe := regexp.MustCompile(`(?:姓名|收货人|收件人)[：:]\s*([^\s\d\n]+)`)
-	if match := nameRe.FindStringSubmatch(str); len(match) > 1 {
+	if match := labeledNameMatcher.FindStringSubmatch(str); len(match) > 1 {
 		compose.Name = strings.TrimSpace(match[1])
-		str = nameRe.ReplaceAllString(str, " ")
+		str = labeledNameMatcher.ReplaceAllString(str, " ")
 	}
 
 	// 提取手机号或座机号 (支持: 电话:xxx, 手机:xxx, 联系电话:xxx)
-	phoneRe := regexp.MustCompile(`(?:电话|手机号码|手机|联系电话)[：:]\s*([\d\-]+)`)
-	if match := phoneRe.FindStringSubmatch(str); len(match) > 1 {
+	if match := labeledPhoneMatcher.FindStringSubmatch(str); len(match) > 1 {
 		compose.Mobile = strings.TrimSpace(match[1])
-		str = phoneRe.ReplaceAllString(str, " ")
+		str = labeledPhoneMatcher.ReplaceAllString(str, " ")
 	}
 
 	// 提取所在地区 (支持: 所在地区:xxx)
-	regionRe := regexp.MustCompile(`所在地区[：:]\s*([^\n]+)`)
-	if match := regionRe.FindStringSubmatch(str); len(match) > 1 {
+	if match := labeledRegionMatcher.FindStringSubmatch(str); len(match) > 1 {
 		// 将所在地区保留在字符串中,不删除
 		// str 保持不变,让后续的地址解析处理
 	}
 
 	// 提取详细地址 (支持: 详细地址:xxx, 收货地址:xxx, 地址:xxx)
-	addrRe := regexp.MustCompile(`(?:详细地址|收货地址|地址)[：:]\s*([^\n]+)`)
-	if match := addrRe.FindStringSubmatch(str); len(match) > 1 {
+	if match := labeledAddrMatcher.FindStringSubmatch(str); len(match) > 1 {
 		// 保留详细地址在字符串中
-		str = addrRe.ReplaceAllString(str, " "+match[1])
+		str = labeledAddrMatcher.ReplaceAllString(str, " "+match[1])
 	}
 
 	// 如果还没有提取到姓名和手机号,尝试识别紧凑格式 (如: 马云13593464918陕西省...)
+	compact := false
 	if compose.Name == "" && compose.Mobile == "" {
-		// 匹配: 2-4个汉字 + 7-12位数字 + 剩余内容
-		compactRe := regexp.MustCompile(`^([\x{4e00}-\x{9fa5}]{2,4})(\d{7,12})(.*)$`)
-		if match := compactRe.FindStringSubmatch(str); len(match) > 3 {
-			compose.Name = match[1]
+		// 匹配: 2-4个汉字 + 身份证号 + 剩余内容 (先于手机号匹配,否则身份证号会被截成手机号)
+		if match := compactIDCardMatcher.FindStringSubmatch(str); len(match) > 3 {
+			compose.Name = strings.TrimSpace(personLabelReplacer.Replace(match[1]))
+			str = match[2] + " " + match[3] // 身份证号在后面提取
+			compact = true
+		} else if match := compactPersonMatcher.FindStringSubmatch(str); len(match) > 3 {
+			// 匹配: 2-4个汉字 + 7-12位数字 + 剩余内容
+			// 号码前的标签不是姓名 (如: 联系电话13900139000)
+			compose.Name = strings.TrimSpace(personLabelReplacer.Replace(match[1]))
 			compose.Mobile = match[2]
 			str = match[3] // 保留剩余的地址部分
+			compact = true
 		}
 	}
 
 	// 替换常见的地址关键词为空格
-	replacements := map[string]string{
-		"收货地址": " ", "详细地址": " ", "地址": " ", "收货人": " ",
-		"收件人": " ", "收货": " ", "所在地区": " ", "邮编": " ",
-		"电话": " ", "手机号码": " ", "身份证号码": " ", "身份证号": " ",
-		"身份证": " ", "姓名": " ", "联系电话": " ", "手机": " ",
-		"：": " ", ":": " ", "；": " ", ";": " ",
-		"，": " ", ",": " ", "。": " ", "\n": " ", "\r": " ",
-	}
-
-	for old, new := range replacements {
-		str = strings.ReplaceAll(str, old, new)
-	}
+	str = personLabelReplacer.Replace(str)
 
 	// 将多个空格合并为一个
-	spaceRe := regexp.MustCompile(`\s{1,}`)
-	str = spaceRe.ReplaceAllString(str, " ")
+	str = spaceRunMatcher.ReplaceAllString(str, " ")
 
 	// 处理座机号格式 (如: 800-8585222)
-	telRe := regexp.MustCompile(`(\d{3,4})-(\d{6,8})`)
-	str = telRe.ReplaceAllString(str, "$1$2")
+	str = landlineMatcher.ReplaceAllString(str, "$1$2")
 
 	// 提取身份证号 (18位或17位+X)
-	idnRe := regexp.MustCompile(`\d{18}|\d{17}[Xx]`)
-	if match := idnRe.FindString(str); match != "" {
+	if match := idCardMatcher.FindString(str); match != "" {
 		compose.IDN = strings.ToUpper(match)
 		str = strings.ReplaceAll(str, match, "")
 	}
 
 	// 如果之前没有提取到手机号,现在提取
 	if compose.Mobile == "" {
-		mobileRe := regexp.MustCompile(`\d{7,12}`)
-		if match := mobileRe.FindString(str); match != "" {
+		if match := mobileMatcher.FindString(str); match != "" {
 			compose.Mobile = match
 			str = strings.ReplaceAll(str, match, "")
 		}
@@ -195,17 +210,16 @@ func ParsePersonInfo(str string) *AddressInfo {
 	}
 
 	// 提取邮编
-	postcodeRe := regexp.MustCompile(`\d{6}`)
-	if match := postcodeRe.FindString(str); match != "" {
+	if match := postcodeMatcher.FindString(str); match != "" {
 		compose.Postcode = match
 		str = strings.ReplaceAll(str, match, "")
 	}
 
 	// 清理多余空格
-	str = strings.TrimSpace(spaceRe.ReplaceAllString(str, " "))
+	str = strings.TrimSpace(spaceRunMatcher.ReplaceAllString(str, " "))
 
-	// 如果之前没有提取到姓名,现在提取
-	if compose.Name == "" {
+	// 如果之前没有提取到姓名,现在提取 (紧凑格式中号码前只有标签时,剩余部分是地址,不从中取姓名)
+	if compose.Name == "" && !compact {
 		// 提取姓名（取最短的词作为姓名,排除空字符串）
 		splitArr := strings.Split(str, " ")
 		if len(splitArr) > 0 {

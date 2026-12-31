@@ -2,6 +2,7 @@ package strutil
 
 import (
 	"testing"
+	"time"
 
 	"github.com/duke-git/lancet/v2/internal"
 )
@@ -23,6 +24,9 @@ func TestCamelCase(t *testing.T) {
 		{"$foo%", "foo"},
 		{"   $#$Foo   22    bar   ", "foo22Bar"},
 		{"Foo-#1😄$_%^&*(1bar", "foo11Bar"},
+		{"Привет Мир", "приветМир"},
+		{"Köln Straße", "kölnStraße"},
+		{"user_姓名", "user姓名"},
 	}
 
 	for _, tt := range tests {
@@ -47,6 +51,9 @@ func TestUpperCamelCase(t *testing.T) {
 		{"$foo%", "Foo"},
 		{"   $#$Foo   22    bar   ", "Foo22Bar"},
 		{"Foo-#1😄$_%^&*(1bar", "Foo11Bar"},
+		{"Привет Мир", "ПриветМир"},
+		{"Köln Straße", "KölnStraße"},
+		{"订单-状态", "订单状态"},
 	}
 
 	for _, tt := range tests {
@@ -99,6 +106,9 @@ func TestKebabCase(t *testing.T) {
 		{"$foo@Bar", "foo-bar"},
 		{"   $#$Foo   22    bar   ", "foo-22-bar"},
 		{"Foo-#1😄$_%^&*(1bar", "foo-1-1-bar"},
+		{"Привет Мир", "привет-мир"},
+		{"Köln Straße", "köln-straße"},
+		{"用户 姓名", "用户-姓名"},
 	}
 
 	for _, tt := range tests {
@@ -127,6 +137,9 @@ func TestUpperKebabCase(t *testing.T) {
 		{"$foo@Bar", "FOO-BAR"},
 		{"   $#$Foo   22    bar   ", "FOO-22-BAR"},
 		{"Foo-#1😄$_%^&*(1bar", "FOO-1-1-BAR"},
+		{"Привет Мир", "ПРИВЕТ-МИР"},
+		{"Köln Straße", "KÖLN-STRAßE"},
+		{"user_姓名", "USER-姓名"},
 	}
 
 	for _, tt := range tests {
@@ -155,6 +168,9 @@ func TestSnakeCase(t *testing.T) {
 		{"$foo@Bar", "foo_bar"},
 		{"   $#$Foo   22    bar   ", "foo_22_bar"},
 		{"Foo-#1😄$_%^&*(1bar", "foo_1_1_bar"},
+		{"Привет Мир", "привет_мир"},
+		{"Köln Straße", "köln_straße"},
+		{"订单-状态", "订单_状态"},
 	}
 
 	for _, tt := range tests {
@@ -183,6 +199,9 @@ func TestUpperSnakeCase(t *testing.T) {
 		{"$foo@Bar", "FOO_BAR"},
 		{"   $#$Foo   22    bar   ", "FOO_22_BAR"},
 		{"Foo-#1😄$_%^&*(1bar", "FOO_1_1_BAR"},
+		{"Привет Мир", "ПРИВЕТ_МИР"},
+		{"Köln Straße", "KÖLN_STRAßE"},
+		{"__用户_ID__", "用户_ID"},
 	}
 
 	for _, tt := range tests {
@@ -250,6 +269,10 @@ func TestPad(t *testing.T) {
 		{"a", 1, "b", "a"},
 		{"a", 2, "b", "ab"},
 		{"abcd", 6, "m", "mabcdm"},
+		{"你好", 4, "*", "*你好*"},
+		{"你好", 2, "*", "你好"},
+		{"é", 4, "ü", "üéüü"},
+		{"ab", 5, "你好", "你ab你好"},
 	}
 
 	for _, tt := range tests {
@@ -274,6 +297,10 @@ func TestPadEnd(t *testing.T) {
 		{"abcd", 6, "mno", "abcdmn"},
 		{"abcd", 6, "m", "abcdmm"},
 		{"abcd", 6, "ab", "abcdab"},
+		{"你好", 4, "*", "你好**"},
+		{"é", 3, "ü", "éüü"},
+		{"ab", 5, "你好", "ab你好你"},
+		{"a", 7, "\xbd\xa0\xe4", "a\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD"},
 	}
 
 	for _, tt := range tests {
@@ -297,6 +324,9 @@ func TestPadStart(t *testing.T) {
 		{"abcd", 6, "mno", "mnabcd"},
 		{"abcd", 6, "m", "mmabcd"},
 		{"abc", 6, "ab", "abaabc"},
+		{"你好", 4, "*", "**你好"},
+		{"é", 3, "ü", "üüé"},
+		{"ab", 5, "你好", "你好你ab"},
 	}
 
 	for _, tt := range tests {
@@ -493,6 +523,36 @@ func TestSubstring(t *testing.T) {
 	assert.Equal("你好", Substring("你好，欢迎你", 0, 2))
 }
 
+func TestSubstringPreservesNUL(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		input  string
+		offset int
+		length uint
+		want   string
+	}{
+		{"only_nul", "\x00", 0, 1, "\x00"},
+		{"leading_nul", "\x00ab", 0, 2, "\x00a"},
+		{"trailing_nul", "ab\x00", 1, 2, "b\x00"},
+		{"embedded_nul", "a\x00b", 0, 3, "a\x00b"},
+		{"positive_offset", "a\x00b", 1, 1, "\x00"},
+		{"negative_unicode_offset", "你\x00好", -2, 2, "\x00好"},
+		{"clamped_length", "a\x00b", 1, ^uint(0), "\x00b"},
+		{"zero_length", "a\x00b", 1, 0, ""},
+		{"out_of_range", "a\x00b", 4, 1, ""},
+		{"plain_text", "abc", 1, 2, "bc"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Substring(tt.input, tt.offset, tt.length); got != tt.want {
+				t.Fatalf("Substring(%q, %d, %d) = %q; want %q", tt.input, tt.offset, tt.length, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestSplitWords(t *testing.T) {
 	t.Parallel()
 
@@ -684,6 +744,31 @@ func TestReplaceWithMap(t *testing.T) {
 	assert.Equal(ReplaceWithMap(str, replaces), "1c 12 12 1c")
 }
 
+func TestReplaceWithMapOverlappingKeys(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestReplaceWithMapOverlappingKeys")
+
+	tests := []struct {
+		str      string
+		replaces map[string]string
+		want     string
+	}{
+		{"ab", map[string]string{"a": "b", "b": "c"}, "bc"},
+		{"abc", map[string]string{"ab": "1", "bc": "2"}, "1c"},
+		{"Mr. Mrs. Smith", map[string]string{"Mr": "Mister", "Mrs": "Missus"}, "Mister. Missus. Smith"},
+		{"abc", map[string]string{}, "abc"},
+		{"abc", nil, "abc"},
+	}
+
+	// The result must not depend on the map iteration order.
+	for i := 0; i < 100; i++ {
+		for _, tt := range tests {
+			assert.Equal(tt.want, ReplaceWithMap(tt.str, tt.replaces))
+		}
+	}
+}
+
 func TestTrim(t *testing.T) {
 	t.Parallel()
 	if got := Trim("\u0085\u00a0value\u00a0\u0085"); got != "value" {
@@ -738,6 +823,10 @@ func TestHideString(t *testing.T) {
 		{"13242658976", 3, 11, "*", "132********"},
 		{"13242658976", 7, 100, "*", "1324265****"},
 		{"13242658976", 100, 100, "*", "13242658976"},
+		{"张三丰", 1, 2, "*", "张*丰"},
+		{"张三丰", 1, 100, "*", "张**"},
+		{"张三丰", 3, 3, "*", "张三丰"},
+		{"ab€cd", 2, 3, "*", "ab*cd"},
 	}
 
 	for _, tt := range tests {
@@ -1092,6 +1181,34 @@ func TestExtractContent(t *testing.T) {
 	}
 }
 
+func TestExtractContentConsumesClosingDelimiter(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		input    string
+		start    string
+		end      string
+		expected []string
+	}{
+		{"identical delimiters", `"first" outside "second"`, `"`, `"`, []string{"first", "second"}},
+		{"adjacent pairs", `"first""second"`, `"`, `"`, []string{"first", "second"}},
+		{"multiple character delimiters", "||first|| outside ||second||", "||", "||", []string{"first", "second"}},
+		{"unfinished last pair", `"first" outside "unfinished`, `"`, `"`, []string{"first"}},
+		{"different delimiters", "<tag>first</tag> outside <tag>second</tag>", "<tag>", "</tag>", []string{"first", "second"}},
+		{"adjacent different pairs", "<tag>first</tag><tag>second</tag>", "<tag>", "</tag>", []string{"first", "second"}},
+		{"empty content", `""`, `"`, `"`, []string{""}},
+		{"empty input", "", `"`, `"`, []string{}},
+		{"missing closing delimiter", `"unfinished`, `"`, `"`, []string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert := internal.NewAssert(t, "TestExtractContentConsumesClosingDelimiter")
+			assert.Equal(tt.expected, ExtractContent(tt.input, tt.start, tt.end))
+		})
+	}
+}
+
 func TestFindAllOccurrences(t *testing.T) {
 	t.Parallel()
 
@@ -1118,5 +1235,60 @@ func TestFindAllOccurrences(t *testing.T) {
 
 	for _, tt := range tests {
 		assert.Equal(tt.expected, FindAllOccurrences(tt.input, tt.substr))
+	}
+}
+
+func TestWordCountCJKBoundary(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestWordCountCJKBoundary")
+
+	// Characters at the upper edge of each CJK block that isLetter documents as
+	// non-word (e.g. U+9FFF is the last code point of CJK Unified Ideographs
+	// U+4E00-U+9FFF). They must behave like any other CJK character and split words.
+	boundaries := []rune{
+		'鿿', // CJK Unified Ideographs (last)
+		'ヿ', // Katakana (last)
+		'䶿', // CJK Unified Ideographs Extension A (last)
+		'ﾟ', // Halfwidth Katakana (last)
+	}
+
+	for _, r := range boundaries {
+		s := "a" + string(r) + "b"
+		assert.Equal(2, WordCount(s))
+		assert.Equal([]string{"a", "b"}, SplitWords(s))
+	}
+
+	// A boundary code point must be classified the same as its in-range neighbor.
+	assert.Equal(WordCount("a鿾b"), WordCount("a鿿b"))
+}
+
+func TestExtractContentEmptyDelimiters(t *testing.T) {
+	t.Parallel()
+	assert := internal.NewAssert(t, "TestExtractContentEmptyDelimiters")
+
+	tests := []struct {
+		name     string
+		input    string
+		start    string
+		end      string
+		expected []string
+	}{
+		{"both empty", "abc", "", "", []string{}},
+		{"both empty, empty input", "", "", "", []string{}},
+		{"empty start", "a|b|c", "", "|", []string{"a", "b"}},
+		{"empty end", "[a[b", "[", "", []string{"", ""}},
+	}
+
+	for _, tt := range tests {
+		done := make(chan []string, 1)
+		go func() { done <- ExtractContent(tt.input, tt.start, tt.end) }()
+
+		select {
+		case result := <-done:
+			assert.Equal(tt.expected, result)
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: ExtractContent did not return", tt.name)
+		}
 	}
 }

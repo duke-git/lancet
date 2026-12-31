@@ -2,6 +2,7 @@ package mathutil
 
 import (
 	"math"
+	"math/bits"
 	"testing"
 
 	"github.com/duke-git/lancet/v2/internal"
@@ -21,6 +22,12 @@ func TestTruncRoundInteger(t *testing.T) {
 	assert := internal.NewAssert(t, "TestTruncRoundInteger")
 	assert.Equal(42, TruncRound(42, 0))
 	assert.Equal(int8(-42), TruncRound(int8(-42), 2))
+	assert.Equal(int64(1<<53+1), TruncRound(int64(1<<53+1), 2))
+	assert.Equal(int64(math.MaxInt64), TruncRound(int64(math.MaxInt64), 0))
+	assert.Equal(int64(math.MinInt64+1), TruncRound(int64(math.MinInt64+1), -1))
+
+	type namedUint64 uint64
+	assert.Equal(namedUint64(math.MaxUint64), TruncRound(namedUint64(math.MaxUint64), 1))
 }
 
 func TestLCMIntermediateOverflow(t *testing.T) {
@@ -64,6 +71,14 @@ func TestPercent(t *testing.T) {
 	assert.EqualValues(50, Percent(1, 2, 2))
 	assert.EqualValues(33.33, Percent(0.1, 0.3, 2))
 	assert.EqualValues(-7.42, Percent(-30305, 408420, 2))
+	assert.EqualValues(1.01, Percent(1.005, 100, 2))
+
+	// val / total * 100 in floats lands just below the half
+	assert.EqualValues(0.5, Percent(9, 2000, 1))
+	assert.EqualValues(1.9, Percent(37, 2000, 1))
+	assert.EqualValues(58, Percent(23, 40, 0))
+	assert.EqualValues(-0.5, Percent(-9, 2000, 1))
+	assert.EqualValues(0, Percent(1, 0, 2))
 }
 
 func TestIntegerRoundingScale(t *testing.T) {
@@ -90,6 +105,23 @@ func TestRoundToFloat(t *testing.T) {
 	assert.Equal(0.13, RoundToFloat(0.125, 2))
 	assert.Equal(0.125, RoundToFloat(0.125, 3))
 	assert.Equal(33.33, RoundToFloat(33.33333, 2))
+
+	// values whose binary form is just below the halfway point
+	assert.Equal(1.01, RoundToFloat(1.005, 2))
+	assert.Equal(0.29, RoundToFloat(0.285, 2))
+	assert.Equal(4.4, RoundToFloat(4.35, 1))
+	assert.Equal(-1.01, RoundToFloat(-1.005, 2))
+	assert.Equal(0.29, RoundToFloat(float32(0.285), 2))
+
+	// halves round away from zero
+	assert.Equal(float64(3), RoundToFloat(2.5, 0))
+	assert.Equal(float64(-3), RoundToFloat(-2.5, 0))
+	assert.Equal(float64(-150), RoundToFloat(-149, -1))
+
+	// a large n keeps the value instead of overflowing to NaN
+	assert.Equal(1.23, RoundToFloat(1.23, 400))
+	assert.Equal(true, math.IsNaN(RoundToFloat(math.NaN(), 2)))
+	assert.Equal(math.Inf(-1), RoundToFloat(math.Inf(-1), 2))
 }
 
 func TestRoundToString(t *testing.T) {
@@ -104,6 +136,10 @@ func TestRoundToString(t *testing.T) {
 	assert.Equal("0.125", RoundToString(0.125, 3))
 	assert.Equal("54.321", RoundToString(54.321, 3))
 	assert.Equal("17.000", RoundToString(17, 3))
+	assert.Equal("1.01", RoundToString(1.005, 2))
+	assert.Equal("0.29", RoundToString(0.285, 2))
+	assert.Equal("-1.01", RoundToString(-1.005, 2))
+	assert.Equal("2.68", RoundToString(2.675, 2))
 }
 
 func TestTruncRound(t *testing.T) {
@@ -121,6 +157,16 @@ func TestTruncRound(t *testing.T) {
 	assert.Equal(0.12, TruncRound(0.125, 2))
 	assert.Equal(0.125, TruncRound(0.125, 3))
 	assert.Equal(33.33, TruncRound(33.33333, 2))
+
+	// the digit after the cut must not round up into the kept digits
+	assert.Equal(0.12, TruncRound(0.129999, 2))
+	assert.Equal(1.99, TruncRound(1.9999, 2))
+	assert.Equal(-1.99, TruncRound(-1.9999, 2))
+	assert.Equal(99.9, TruncRound(99.99, 1))
+	assert.Equal(float64(0), TruncRound(0.96, 0))
+	assert.Equal(float32(1.99), TruncRound(float32(1.9999), 2))
+	assert.Equal(float32(0.7), TruncRound(float32(0.7), 1))
+	assert.Equal(float64(1), TruncRound(1.6, -1))
 }
 
 func TestFloorToFloat(t *testing.T) {
@@ -132,6 +178,15 @@ func TestFloorToFloat(t *testing.T) {
 	assert.Equal(3.141, FloorToFloat(3.14159, 3))
 	assert.Equal(5.0, FloorToFloat(5, 4))
 	assert.Equal(2.0, FloorToFloat(9/4, 2))
+
+	// values whose binary form is just below the decimal
+	assert.Equal(4.35, FloorToFloat(4.35, 2))
+	assert.Equal(1.1, FloorToFloat(1.1, 1))
+	assert.Equal(-0.07, FloorToFloat(-0.07, 2))
+	assert.Equal(-3.15, FloorToFloat(-3.14159, 2))
+	assert.Equal(float64(140), FloorToFloat(149, -1))
+	assert.Equal(float64(-150), FloorToFloat(-149, -1))
+	assert.Equal(0.29, FloorToFloat(float32(0.29), 2))
 }
 
 func TestFloorToString(t *testing.T) {
@@ -142,6 +197,8 @@ func TestFloorToString(t *testing.T) {
 	assert.Equal("3.14", FloorToString(3.14159, 2))
 	assert.Equal("3.141", FloorToString(3.14159, 3))
 	assert.Equal("5.0000", FloorToString(5, 4))
+	assert.Equal("4.35", FloorToString(4.35, 2))
+	assert.Equal("8.20", FloorToString(8.2, 2))
 }
 
 func TestCeilToFloat(t *testing.T) {
@@ -154,6 +211,15 @@ func TestCeilToFloat(t *testing.T) {
 	assert.Equal(5.0, CeilToFloat(5, 4))
 	assert.Equal(2.25, CeilToFloat(float32(9)/float32(4), 2))
 	assert.Equal(0.15, CeilToFloat(float64(1)/float64(7), 2))
+
+	// values whose binary form is just above the decimal
+	assert.Equal(0.07, CeilToFloat(0.07, 2))
+	assert.Equal(1.15, CeilToFloat(1.15, 2))
+	assert.Equal(-4.35, CeilToFloat(-4.35, 2))
+	assert.Equal(-3.14, CeilToFloat(-3.14159, 2))
+	assert.Equal(float64(150), CeilToFloat(149, -1))
+	assert.Equal(float64(-140), CeilToFloat(-149, -1))
+	assert.Equal(0.57, CeilToFloat(float32(0.57), 2))
 }
 
 func TestCeilToString(t *testing.T) {
@@ -166,6 +232,8 @@ func TestCeilToString(t *testing.T) {
 	assert.Equal("5.0000", CeilToString(5, 4))
 	assert.Equal("2.25", CeilToString(float32(9)/float32(4), 2))
 	assert.Equal("0.15", CeilToString(float64(1)/float64(7), 2))
+	assert.Equal("0.07", CeilToString(0.07, 2))
+	assert.Equal("1.10", CeilToString(1.1, 2))
 }
 
 func TestAverage(t *testing.T) {
@@ -414,10 +482,15 @@ func TestCos(t *testing.T) {
 	assert := internal.NewAssert(t, "TestCos")
 
 	assert.EqualValues(1, Cos(0))
-	assert.EqualValues(-0.447, Cos(90))
+	assert.EqualValues(-0.448, Cos(90))
 	assert.EqualValues(-0.598, Cos(180))
 	assert.EqualValues(-1, Cos(math.Pi))
 	assert.EqualValues(0, Cos(math.Pi/2))
+	assert.EqualValues(0.540302, Cos(1, 6))
+	assert.EqualValues(-0.5, Cos(2*math.Pi/3, 6))
+
+	// EqualValues does not see the sign of a zero
+	assert.Equal(false, math.Signbit(Cos(3*math.Pi/2)))
 }
 
 func TestSin(t *testing.T) {
@@ -430,6 +503,13 @@ func TestSin(t *testing.T) {
 	assert.EqualValues(-0.801, Sin(180))
 	assert.EqualValues(0, Sin(math.Pi))
 	assert.EqualValues(1, Sin(math.Pi/2))
+	assert.EqualValues(0.841471, Sin(1, 6))
+	assert.EqualValues(0.779688, Sin(1e16, 6))
+	assert.EqualValues(0.270025987383, Sin(-93.97435958634914, 12))
+
+	// EqualValues does not see the sign of a zero
+	assert.Equal(false, math.Signbit(Sin(2*math.Pi)))
+	assert.Equal(false, math.Signbit(Sin(-math.Pi)))
 }
 
 func TestLog(t *testing.T) {
@@ -577,9 +657,39 @@ func TestCombination(t *testing.T) {
 		{0, 0, 1},
 		{3, 2, 3},
 		{4, 2, 6},
+		{5, 6, 0},
+		{5, 5, 1},
+		{5, 0, 1},
+		{21, 10, 352716},
+		{34, 17, 2333606220},
 	}
 
 	for _, tt := range tests {
 		assert.Equal(tt.expected, Combination(tt.n, tt.k))
+	}
+}
+
+func TestCombinationLarge(t *testing.T) {
+	t.Parallel()
+
+	if bits.UintSize < 64 {
+		t.Skip("the expected values do not fit in a 32-bit uint")
+	}
+
+	assert := internal.NewAssert(t, "TestCombinationLarge")
+
+	tests := []struct {
+		n        uint
+		k        uint
+		expected uint64
+	}{
+		{40, 20, 137846528820},
+		{60, 30, 118264581564861424},
+		{62, 31, 465428353255261088},
+		{64, 32, 1832624140942590534},
+	}
+
+	for _, tt := range tests {
+		assert.Equal(tt.expected, uint64(Combination(tt.n, tt.k)))
 	}
 }
