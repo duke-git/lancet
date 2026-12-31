@@ -379,10 +379,13 @@ func DeepClone[T any](src T) T {
 func CopyProperties[T, U any](dst T, src U) error {
 	dstType, srcType := reflect.TypeOf(dst), reflect.TypeOf(src)
 
-	if dstType.Kind() != reflect.Ptr || dstType.Elem().Kind() != reflect.Struct {
+	if dstType == nil || dstType.Kind() != reflect.Ptr || dstType.Elem().Kind() != reflect.Struct {
 		return errors.New("CopyProperties: parameter dst should be struct pointer")
 	}
 
+	if srcType == nil {
+		return errors.New("CopyProperties: parameter src should be a struct or struct pointer")
+	}
 	if srcType.Kind() == reflect.Ptr {
 		srcType = srcType.Elem()
 	}
