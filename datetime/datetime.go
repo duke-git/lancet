@@ -100,19 +100,10 @@ func AddYear(t time.Time, year int64) time.Time {
 	return t.AddDate(int(year), 0, 0)
 }
 
-// AddDaySafe add or sub days to the time and ensure that the returned date does not exceed the valid date of the target year and month.
+// AddDaySafe adds or subtracts calendar days in t's location.
 // Play: https://go.dev/play/p/JTohZFpoDJ3
 func AddDaySafe(t time.Time, days int) time.Time {
-	t = t.AddDate(0, 0, days)
-	year, month, day := t.Date()
-
-	lastDayOfMonth := time.Date(year, month+1, 0, 0, 0, 0, 0, t.Location()).Day()
-
-	if day > lastDayOfMonth {
-		t = time.Date(year, month, lastDayOfMonth, t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), t.Location())
-	}
-
-	return t
+	return t.AddDate(0, 0, days)
 }
 
 // AddMonthSafe add or sub months to the time and ensure that the returned date does not exceed the valid date of the target year and month.

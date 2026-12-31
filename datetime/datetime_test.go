@@ -343,6 +343,24 @@ func TestAddDaySafe(t *testing.T) {
 	}
 }
 
+func TestAddDaySafeSkippedMidnightAtMonthEnd(t *testing.T) {
+	t.Parallel()
+
+	loc, err := time.LoadLocation("Atlantic/Azores")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// March 31 started at 01:00, but noon was a valid time on that day.
+	want := time.Date(2024, time.March, 31, 12, 0, 0, 0, loc)
+	for _, days := range []int{1, 0, -1} {
+		start := time.Date(2024, time.March, 31-days, 12, 0, 0, 0, loc)
+		if got := AddDaySafe(start, days); got != want {
+			t.Errorf("AddDaySafe(%v, %d) = %v, want %v", start, days, got, want)
+		}
+	}
+}
+
 func TestAddMonthSafe(t *testing.T) {
 	t.Parallel()
 
