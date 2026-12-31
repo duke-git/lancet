@@ -43,7 +43,13 @@ func pkcs7Padding(src []byte, blockSize int) []byte {
 
 func pkcs7UnPadding(src []byte) []byte {
 	length := len(src)
+	if length == 0 {
+		return nil
+	}
 	unPadding := int(src[length-1])
+	if unPadding == 0 || unPadding > length {
+		return nil
+	}
 	return src[:(length - unPadding)]
 }
 
