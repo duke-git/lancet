@@ -262,6 +262,24 @@ func TestZipAndUnZip(t *testing.T) {
 	os.RemoveAll(unZipPath)
 }
 
+func TestWriteZipFileReportsFlushError(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "small.txt")
+	if err := os.WriteFile(src, []byte("hello"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	// A small entry stays in the ZIP writer's buffer until Close.
+	reader, writer := io.Pipe()
+	reader.Close()
+	defer writer.Close()
+	if err := writeZipFile(writer, src); err != io.ErrClosedPipe {
+		t.Fatalf("got %v, want %v", err, io.ErrClosedPipe)
+	}
+	if err := writeZipFile(writer, src+".missing"); !os.IsNotExist(err) {
+		t.Fatalf("expected the source error to take precedence, got %v", err)
+	}
+}
+
 func TestZipReportsUnreadableFileInSubfolder(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("needs a file the current user cannot read")
