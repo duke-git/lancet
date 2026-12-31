@@ -307,12 +307,11 @@ func EndOfDay(t time.Time) time.Time {
 // BeginOfWeek return beginning week, default week begin from Sunday.
 // Play: https://go.dev/play/p/DCHdcL6gnfV
 func BeginOfWeek(t time.Time, beginFrom time.Weekday) time.Time {
-	y, m, d := t.AddDate(0, 0, int(beginFrom-t.Weekday())).Date()
-	beginOfWeek := time.Date(y, m, d, 0, 0, 0, 0, t.Location())
-	if beginOfWeek.After(t) {
-		return beginOfWeek.AddDate(0, 0, -7)
-	}
-	return beginOfWeek
+	y, m, d := t.Date()
+	days := (int(t.Weekday()-beginFrom) + 7) % 7
+
+	// Use noon, because midnight may be skipped when clocks go forward.
+	return BeginOfDay(time.Date(y, m, d-days, 12, 0, 0, 0, t.Location()))
 }
 
 // EndOfWeek return end week time, default week end with Saturday.
