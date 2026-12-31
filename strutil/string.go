@@ -436,12 +436,7 @@ func BytesToString(bytes []byte) string {
 // IsBlank checks if a string is whitespace, empty.
 // Play: https://go.dev/play/p/6zXRH_c0Qd3
 func IsBlank(str string) bool {
-	if len(str) == 0 {
-		return true
-	}
-	// memory copies will occur here, but UTF8 will be compatible
-	runes := []rune(str)
-	for _, r := range runes {
+	for _, r := range str {
 		if !unicode.IsSpace(r) {
 			return false
 		}
