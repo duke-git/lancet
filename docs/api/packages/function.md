@@ -211,34 +211,31 @@ func Debounce(fn func(), delay time.Duration) (debouncedFn func(), cancelFn func
 package main
 
 import (
-    "fmt"
-    "github.com/duke-git/lancet/v2/function"
+	"fmt"
+	"time"
+
+	"github.com/duke-git/lancet/v2/function"
 )
 
 func main() {
-    callCount := 0
-    fn := func() {
-        callCount++
-    }
+	completed := make(chan struct{})
+	fn := func() {
+		completed <- struct{}{}
+	}
 
-    debouncedFn, _ := function.Debounce(fn, 500*time.Millisecond)
+	debouncedFn, cancel := function.Debounce(fn, 10*time.Millisecond)
+	defer cancel()
 
-    for i := 0; i < 10; i++ {
-        debouncedFn()
-        time.Sleep(50 * time.Millisecond)
-    }
+	for count := 1; count <= 2; count++ {
+		debouncedFn()
+		// Wait for this callback before starting the next invocation.
+		<-completed
+		fmt.Println(count)
+	}
 
-    time.Sleep(1 * time.Second)
-    fmt.Println(callCount)
-
-    debouncedFn()
-
-    time.Sleep(1 * time.Second)
-    fmt.Println(callCount)
-
-    // Output:
-    // 1
-    // 2
+	// Output:
+	// 1
+	// 2
 }
 ```
 
@@ -260,37 +257,30 @@ func Debounced(fn func(), duration time.Duration) func()
 package main
 
 import (
-    "fmt"
-    "github.com/duke-git/lancet/v2/function"
+	"fmt"
+	"time"
+
+	"github.com/duke-git/lancet/v2/function"
 )
 
 func main() {
-    count := 0
+	completed := make(chan struct{})
+	fn := func() {
+		completed <- struct{}{}
+	}
 
-    add := func() {
-        count++
-    }
+	debouncedFn := function.Debounced(fn, 10*time.Millisecond)
 
-    debouncedAdd := function.Debounced(add, 50*time.Microsecond)
+	for count := 1; count <= 2; count++ {
+		debouncedFn()
+		// Wait for this callback before starting the next invocation.
+		<-completed
+		fmt.Println(count)
+	}
 
-    debouncedAdd()
-    debouncedAdd()
-    debouncedAdd()
-    debouncedAdd()
-
-    time.Sleep(100 * time.Millisecond)
-
-    fmt.Println(count)
-
-    debouncedAdd()
-
-    time.Sleep(100 * time.Millisecond)
-
-    fmt.Println(count)
-
-    // Output:
-    // 1
-    // 2
+	// Output:
+	// 1
+	// 2
 }
 ```
 
