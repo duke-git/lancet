@@ -40,6 +40,20 @@ func TestRepeat(t *testing.T) {
 	assert.Equal(1, <-intStream)
 }
 
+func TestRepeat_emptyValues(t *testing.T) {
+	t.Parallel()
+
+	stream := NewChannel[int]().Repeat(context.Background())
+	select {
+	case _, ok := <-stream:
+		if ok {
+			t.Fatal("Repeat produced a value for empty input")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Repeat did not close the stream for empty input")
+	}
+}
+
 func TestRepeatFn(t *testing.T) {
 	t.Parallel()
 	assert := internal.NewAssert(t, "TestRepeatFn")
