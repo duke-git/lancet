@@ -107,7 +107,9 @@ func AesCbcEncrypt(data, key []byte) []byte {
 	}
 
 	padding := aes.BlockSize - len(data)%aes.BlockSize
-	padded := append(data, bytes.Repeat([]byte{byte(padding)}, padding)...)
+	padded := make([]byte, 0, len(data)+padding)
+	padded = append(padded, data...)
+	padded = append(padded, bytes.Repeat([]byte{byte(padding)}, padding)...)
 
 	iv := make([]byte, aes.BlockSize)
 	if _, err := io.ReadFull(rand.Reader, iv); err != nil {
@@ -478,10 +480,11 @@ func DesCbcDecrypt(encrypted, key []byte) []byte {
 	iv := encrypted[:blockSize]
 	ciphertext := encrypted[blockSize:]
 
+	decrypted := make([]byte, len(ciphertext))
 	mode := cipher.NewCBCDecrypter(block, iv)
-	mode.CryptBlocks(ciphertext, ciphertext)
+	mode.CryptBlocks(decrypted, ciphertext)
 
-	return pkcs7UnPadding(ciphertext)
+	return pkcs7UnPadding(decrypted)
 }
 
 // DesCtrCrypt encrypt data with key use DES CTR algorithm
@@ -610,9 +613,10 @@ func DesCfbDecrypt(encrypted, key []byte) []byte {
 	ciphertext := encrypted[des.BlockSize:]
 
 	stream := cipher.NewCFBDecrypter(block, iv)
-	stream.XORKeyStream(ciphertext, ciphertext)
+	decrypted := make([]byte, len(ciphertext))
+	stream.XORKeyStream(decrypted, ciphertext)
 
-	return ciphertext
+	return decrypted
 }
 
 // DesOfbEncrypt encrypt data with key use DES OFB algorithm

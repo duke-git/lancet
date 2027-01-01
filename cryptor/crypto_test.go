@@ -232,3 +232,45 @@ func TestRsaSignAndVerify(t *testing.T) {
 		}
 	})
 }
+
+func TestDecryptKeepsCiphertext(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestDecryptKeepsCiphertext")
+
+	key := []byte("abcdefgh")
+	wrongKey := []byte("12345678")
+
+	tests := []struct {
+		encrypt, decrypt func(data, key []byte) []byte
+	}{
+		{DesCbcEncrypt, DesCbcDecrypt},
+		{DesCfbEncrypt, DesCfbDecrypt},
+	}
+
+	for _, tt := range tests {
+		encrypted := tt.encrypt([]byte("hello world"), key)
+		original := append([]byte{}, encrypted...)
+
+		// trying another key first must not make the data unreadable
+		tt.decrypt(encrypted, wrongKey)
+		assert.Equal(original, encrypted)
+
+		assert.Equal("hello world", string(tt.decrypt(encrypted, key)))
+		assert.Equal("hello world", string(tt.decrypt(encrypted, key)))
+	}
+}
+
+func TestAesCbcEncryptKeepsInput(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestAesCbcEncryptKeepsInput")
+
+	key := []byte("abcdefghijklmnop")
+	buf := []byte("secret-keep-me!!")
+
+	encrypted := AesCbcEncrypt(buf[:6], key)
+
+	assert.Equal("secret-keep-me!!", string(buf))
+	assert.Equal("secret", string(AesCbcDecrypt(encrypted, key)))
+}
