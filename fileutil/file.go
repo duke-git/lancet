@@ -284,8 +284,10 @@ func ReadFileToString(path string) (string, error) {
 }
 
 // ReadFileByLine read file line by line.
+// A line longer than maxLineSize bytes, counting its line break, is an error (bufio.ErrTooLong).
+// maxLineSize is optional, its default is 64KB (bufio.MaxScanTokenSize).
 // Play: https://go.dev/play/p/svJP_7ZrBrD
-func ReadFileByLine(path string) ([]string, error) {
+func ReadFileByLine(path string, maxLineSize ...int) ([]string, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -293,8 +295,9 @@ func ReadFileByLine(path string) ([]string, error) {
 	defer f.Close()
 
 	scanner := bufio.NewScanner(f)
-	// the default limit of a line is 64KB
-	scanner.Buffer(nil, math.MaxInt)
+	if len(maxLineSize) > 0 && maxLineSize[0] > 0 {
+		scanner.Buffer(nil, maxLineSize[0])
+	}
 	result := make([]string, 0)
 
 	for scanner.Scan() {
