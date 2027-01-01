@@ -1,6 +1,8 @@
 package fileutil
 
 import (
+	"archive/zip"
+	"bytes"
 	"fmt"
 	"io"
 	"net/http"
@@ -437,6 +439,48 @@ func TestIsZipFile(t *testing.T) {
 
 	assert.Equal(false, IsZipFile("./file.go"))
 	assert.Equal(true, IsZipFile("./testdata/file.go.zip"))
+}
+
+func TestIsZipFileEmptyArchive(t *testing.T) {
+	archive := filepath.Join(t.TempDir(), "empty.zip")
+	if err := Zip(t.TempDir(), archive); err != nil {
+		t.Fatal(err)
+	}
+	if !IsZipFile(archive) {
+		t.Error("IsZipFile rejected the archive of an empty directory")
+	}
+
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	if err := w.SetComment("empty archive"); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(archive, buf.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !IsZipFile(archive) {
+		t.Error("IsZipFile rejected an empty archive with a comment")
+	}
+
+	data := buf.Bytes()
+	nonempty := append([]byte(nil), data...)
+	nonempty[10] = 1 // one entry claimed, but no central directory
+	for name, invalid := range map[string][]byte{
+		"signature alone":    data[:4],
+		"missing comment":    data[:22],
+		"trailing garbage":   append(data, 'x'),
+		"inconsistent count": nonempty,
+	} {
+		if err := os.WriteFile(archive, invalid, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if IsZipFile(archive) {
+			t.Errorf("IsZipFile accepted %s", name)
+		}
+	}
 }
 
 func TestFileSize(t *testing.T) {
