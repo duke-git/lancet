@@ -630,6 +630,43 @@ func TestEndOfWeek(t *testing.T) {
 	assert.Equal(expected, actual)
 }
 
+func TestEndOfWeekSkippedMidnight(t *testing.T) {
+	loc, err := time.LoadLocation("America/Lima")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Wednesday began at 01:00. The caller's 00:30 does not exist that day.
+	for _, tt := range []struct {
+		start time.Time
+		end   time.Time
+	}{
+		{time.Date(1985, 12, 31, 0, 30, 0, 0, loc), time.Date(1986, 1, 1, 23, 59, 59, 999999999, loc)},
+		{time.Date(1986, 1, 2, 0, 30, 0, 0, loc), time.Date(1986, 1, 8, 23, 59, 59, 999999999, loc)},
+	} {
+		if got := EndOfWeek(tt.start, time.Wednesday); got != tt.end {
+			t.Errorf("EndOfWeek(%v, Wednesday) = %v, want %v", tt.start, got, tt.end)
+		}
+	}
+}
+
+func TestEndOfWeekRepeatedEvening(t *testing.T) {
+	loc, err := time.LoadLocation("America/Lima")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The last hour of Monday occurred twice. Both occurrences belong to the same week.
+	midnight := time.Date(1986, 4, 1, 5, 0, 0, 0, time.UTC).In(loc)
+	want := midnight.Add(-time.Nanosecond)
+	for _, offset := range []time.Duration{90 * time.Minute, 30 * time.Minute} {
+		start := midnight.Add(-offset)
+		if got := EndOfWeek(start, time.Monday); got != want {
+			t.Errorf("EndOfWeek(%v, Monday) = %v, want %v", start, got, want)
+		}
+	}
+}
+
 func TestBeginOfMonth(t *testing.T) {
 	t.Parallel()
 
