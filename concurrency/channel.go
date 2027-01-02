@@ -39,10 +39,15 @@ func (c *Channel[T]) Generate(ctx context.Context, values ...T) <-chan T {
 	return dataStream
 }
 
-// Repeat create channel, put values into the channel repeatly until cancel the context.
+// Repeat sends values repeatedly until the context is canceled.
+// If no values are provided, it returns a closed channel.
 // Play: https://go.dev/play/p/k5N_ALVmYjE
 func (c *Channel[T]) Repeat(ctx context.Context, values ...T) <-chan T {
 	dataStream := make(chan T)
+	if len(values) == 0 {
+		close(dataStream)
+		return dataStream
+	}
 
 	go func() {
 		defer close(dataStream)
