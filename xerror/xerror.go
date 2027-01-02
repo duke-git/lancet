@@ -159,7 +159,7 @@ func (e *XError) Values() map[string]any {
 	var values map[string]any
 
 	if cause := e.Unwrap(); cause != nil {
-		if err, ok := cause.(*XError); ok {
+		if err := Unwrap(cause); err != nil {
 			values = err.Values()
 		}
 	}
