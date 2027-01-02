@@ -238,26 +238,24 @@ func (om *OrderedMap[K, V]) Iter() <-chan struct {
 	Key   K
 	Value V
 } {
+	om.mu.RLock()
+	defer om.mu.RUnlock()
+
+	// The buffer holds every pair, so no goroutine has to keep the lock until the channel is drained.
 	ch := make(chan struct {
 		Key   K
 		Value V
-	})
+	}, om.order.Len())
+	defer close(ch)
 
-	go func() {
-		om.mu.RLock()
-		defer om.mu.RUnlock()
-		defer close(ch)
-
-		for elem := om.order.Front(); elem != nil; elem = elem.Next() {
-			key := elem.Value.(K)
-			value := om.data[key]
-
-			ch <- struct {
-				Key   K
-				Value V
-			}{Key: key, Value: value}
-		}
-	}()
+	for elem := om.order.Front(); elem != nil; elem = elem.Next() {
+		key := elem.Value.(K)
+		value := om.data[key]
+		ch <- struct {
+			Key   K
+			Value V
+		}{Key: key, Value: value}
+	}
 
 	return ch
 }
@@ -268,26 +266,24 @@ func (om *OrderedMap[K, V]) ReverseIter() <-chan struct {
 	Key   K
 	Value V
 } {
+	om.mu.RLock()
+	defer om.mu.RUnlock()
+
+	// The buffer holds every pair, so no goroutine has to keep the lock until the channel is drained.
 	ch := make(chan struct {
 		Key   K
 		Value V
-	})
+	}, om.order.Len())
+	defer close(ch)
 
-	go func() {
-		om.mu.RLock()
-		defer om.mu.RUnlock()
-		defer close(ch)
-
-		for elem := om.order.Back(); elem != nil; elem = elem.Prev() {
-			key := elem.Value.(K)
-			value := om.data[key]
-
-			ch <- struct {
-				Key   K
-				Value V
-			}{Key: key, Value: value}
-		}
-	}()
+	for elem := om.order.Back(); elem != nil; elem = elem.Prev() {
+		key := elem.Value.(K)
+		value := om.data[key]
+		ch <- struct {
+			Key   K
+			Value V
+		}{Key: key, Value: value}
+	}
 
 	return ch
 }
