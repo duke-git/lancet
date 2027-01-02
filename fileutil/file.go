@@ -890,7 +890,8 @@ func WriteBytesToFile(filepath string, content []byte) error {
 	return err
 }
 
-// ReadFile get file reader by a url or a local file
+// ReadFile get file reader by a url or a local file.
+// For a url, it returns an error (and closes the response body) if the response status is not 2xx.
 // Play: https://go.dev/play/p/uNep3Tr8fqF
 func ReadFile(path string) (reader io.ReadCloser, closeFn func(), err error) {
 	switch {
@@ -898,6 +899,10 @@ func ReadFile(path string) (reader io.ReadCloser, closeFn func(), err error) {
 		resp, err := http.Get(path)
 		if err != nil {
 			return nil, func() {}, err
+		}
+		if resp.StatusCode < 200 || resp.StatusCode > 299 {
+			resp.Body.Close()
+			return nil, func() {}, fmt.Errorf("unexpected HTTP status: %s", resp.Status)
 		}
 		return resp.Body, func() { resp.Body.Close() }, nil
 	case IsExist(path):
@@ -983,7 +988,11 @@ func ChunkRead(file *os.File, offset int64, size int, bufPool *sync.Pool) ([]str
 	return chunkRead(file, offset, size, bufPool, false)
 }
 
+<<<<<<< HEAD
 func chunkRead(file io.ReaderAt, offset int64, size int, bufPool *sync.Pool, completeLines bool) ([]string, error) {
+=======
+func chunkRead(file *os.File, offset int64, size int, bufPool *sync.Pool, completeLines bool) ([]string, error) {
+>>>>>>> main
 	buf := bufPool.Get().([]byte)[:size]
 	defer func() { bufPool.Put(buf) }()
 
@@ -1037,8 +1046,11 @@ func chunkRead(file io.ReaderAt, offset int64, size int, bufPool *sync.Pool, com
 
 // ParallelChunkRead reads the file in parallel and sends chunks of complete lines to the specified channel.
 // A line spanning multiple chunks is sent once, by the chunk where it starts.
+<<<<<<< HEAD
 // ParallelChunkRead closes linesCh before returning, including on error.
 // If a read fails, callers may already have received some complete lines.
+=======
+>>>>>>> main
 // filePath 文件路径
 // chunkSizeMB 分块的大小（单位MB，设置为0时使用默认100MB）,设置过大反而不利，视情调整
 // maxGoroutine 并发读取分块的数量，设置为0时使用CPU核心数
@@ -1102,6 +1114,7 @@ func readChunks(f io.ReaderAt, size int64, linesCh chan<- []string, chunkSize, w
 	for i := 0; i < workers; i++ {
 		wg.Add(1)
 		go func() {
+<<<<<<< HEAD
 			defer wg.Done()
 			for offset := range chunkOffsetCh {
 				chunk, err := chunkRead(f, offset, chunkSize, &bufPool, true)
@@ -1119,6 +1132,12 @@ func readChunks(f io.ReaderAt, size int64, linesCh chan<- []string, chunkSize, w
 				case linesCh <- chunk:
 				case <-done:
 					return
+=======
+			for chunkOffset := range chunkOffsetCh {
+				chunk, err := chunkRead(f, chunkOffset, chunkSize, &bufPool, true)
+				if err == nil && len(chunk) > 0 {
+					linesCh <- chunk
+>>>>>>> main
 				}
 			}
 		}()

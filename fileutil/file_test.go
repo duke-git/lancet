@@ -751,6 +751,34 @@ Disallow: /deny
 	internal.NewAssert(t, "TestReadFile").Equal(want, string(dat))
 }
 
+func TestReadFileHTTPErrorStatus(t *testing.T) {
+	for _, code := range []int{http.StatusNotFound, http.StatusInternalServerError} {
+		code := code
+		t.Run(fmt.Sprintf("status_%d", code), func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				http.Error(w, "error page body", code)
+			}))
+			defer ts.Close()
+
+			reader, closeFn, err := ReadFile(ts.URL)
+			if closeFn == nil {
+				t.Fatal("closeFn must never be nil")
+			}
+			defer closeFn()
+
+			if err == nil {
+				t.Fatalf("expected an error for HTTP %d, got nil", code)
+			}
+			if reader != nil {
+				t.Fatalf("expected a nil reader for HTTP %d", code)
+			}
+			if !strings.Contains(err.Error(), fmt.Sprint(code)) {
+				t.Fatalf("expected error to mention status %d, got %q", code, err.Error())
+			}
+		})
+	}
+}
+
 func TestReadlineFile(t *testing.T) {
 	path := "./testdata/demo.csv"
 	reader, err := NewFileReader(path)
@@ -877,6 +905,7 @@ func TestParallelChunkReadPreservesCompleteLines(t *testing.T) {
 	}
 }
 
+<<<<<<< HEAD
 func TestParallelChunkReadErrors(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "input")
@@ -948,6 +977,8 @@ func TestReadChunksWorkerError(t *testing.T) {
 	}
 }
 
+=======
+>>>>>>> main
 func TestChunkRead(t *testing.T) {
 	assert := internal.NewAssert(t, "TestChunkRead")
 

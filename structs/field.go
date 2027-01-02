@@ -3,7 +3,10 @@ package structs
 import (
 	"encoding"
 	"encoding/json"
+<<<<<<< HEAD
 	"fmt"
+=======
+>>>>>>> main
 	"reflect"
 	"strconv"
 
@@ -103,6 +106,7 @@ var (
 
 // isMarshalerType reports whether a struct type, or a pointer to it,
 // implements json.Marshaler or encoding.TextMarshaler.
+<<<<<<< HEAD
 // mapKeyString returns the key as a string. key.String() is only the value of
 // the key if it is a string, for other kinds it is a text like "<int Value>".
 func mapKeyString(key reflect.Value) string {
@@ -118,6 +122,8 @@ func mapKeyString(key reflect.Value) string {
 	}
 }
 
+=======
+>>>>>>> main
 func isMarshalerType(t reflect.Type) bool {
 	return t.Implements(jsonMarshalerType) ||
 		t.Implements(textMarshalerType) ||
