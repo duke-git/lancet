@@ -468,7 +468,7 @@ func addFileToArchive2(w *zip.Writer, basePath, baseInZip string) error {
 				return err
 			}
 		} else if file.IsDir() {
-			// UnZip rejects names starting with ".."
+			// Only emit directory entries that UnZip accepts.
 			if _, err := safeFilepathJoin("", header.Name); err == nil {
 				header.Name += "/"
 				if _, err := w.CreateHeader(header); err != nil {
@@ -610,7 +610,17 @@ func ZipAppendEntry(fpath string, destPath string) error {
 
 func safeFilepathJoin(path1, path2 string) (string, error) {
 	relPath, err := filepath.Rel(".", path2)
-	if err != nil || strings.HasPrefix(relPath, "..") {
+	// Win32 normalizes all-dot/space components such as ".. " and "...".
+	windowsDotAlias := false
+	if runtime.GOOS == "windows" {
+		for _, component := range strings.Split(relPath, string(filepath.Separator)) {
+			if component != "." && strings.Trim(component, ". ") == "" {
+				windowsDotAlias = true
+				break
+			}
+		}
+	}
+	if err != nil || relPath == ".." || strings.HasPrefix(relPath, "../") || strings.HasPrefix(relPath, `..\`) || windowsDotAlias {
 		return "", fmt.Errorf("(zipslip) filepath is unsafe %q: %v", path2, err)
 	}
 	if path1 == "" {
