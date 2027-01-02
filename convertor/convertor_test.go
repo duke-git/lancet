@@ -316,6 +316,11 @@ func TestColorRGBToHex(t *testing.T) {
 
 	assert := internal.NewAssert(t, "TestColorRGBToHex")
 	assert.Equal(expected, colorHex)
+
+	assert.Equal("#000000", ColorRGBToHex(0, 0, 0))
+	assert.Equal("#ffffff", ColorRGBToHex(255, 255, 255))
+	assert.Equal("#ff0000", ColorRGBToHex(300, 0, -1))
+	assert.Equal("#00ff00", ColorRGBToHex(-255, 256, -16))
 }
 
 func TestToPointer(t *testing.T) {

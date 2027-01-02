@@ -193,3 +193,15 @@ func (c *cloner) cloneStruct(v reflect.Value) reflect.Value {
 
 	return clonedStruct
 }
+
+// clampColor limits a color channel to 0-255.
+func clampColor(c int) int {
+	if c < 0 {
+		return 0
+	}
+	if c > 255 {
+		return 255
+	}
+
+	return c
+}
