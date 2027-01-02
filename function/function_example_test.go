@@ -134,16 +134,22 @@ func ExampleDebounced() {
 }
 
 func ExampleSchedule() {
-	count := 0
-
-	increase := func() {
-		count++
+	executions := make(chan struct{}, 1)
+	notify := func() {
+		select {
+		case executions <- struct{}{}:
+		default:
+		}
 	}
 
-	stop := Schedule(2*time.Second, increase)
+	stop := Schedule(10*time.Millisecond, notify)
+	defer close(stop)
 
-	time.Sleep(2 * time.Second)
-	close(stop)
+	count := 0
+	for count < 2 {
+		<-executions
+		count++
+	}
 
 	fmt.Println(count)
 
