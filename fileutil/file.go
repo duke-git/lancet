@@ -11,6 +11,7 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
+	"encoding/binary"
 	"encoding/csv"
 	"errors"
 	"fmt"
@@ -352,7 +353,22 @@ func IsZipFile(filepath string) bool {
 		return false
 	}
 
-	return bytes.Equal(buf, []byte("PK\x03\x04"))
+	if bytes.Equal(buf, []byte("PK\x03\x04")) {
+		return true
+	}
+	if !bytes.Equal(buf, []byte("PK\x05\x06")) {
+		return false
+	}
+
+	// An empty ZIP consists of the 22-byte end-of-central-directory record
+	// and an optional comment. Disk numbers, counts, size and offset are zero.
+	var rest [18]byte
+	if _, err := io.ReadFull(f, rest[:]); err != nil || !bytes.Equal(rest[:16], make([]byte, 16)) {
+		return false
+	}
+	commentLen := binary.LittleEndian.Uint16(rest[16:])
+	info, err := f.Stat()
+	return err == nil && info.Size() == 22+int64(commentLen)
 }
 
 // Zip create zip file, fpath could be a single file or a directory.
