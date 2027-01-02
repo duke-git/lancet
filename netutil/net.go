@@ -37,7 +37,7 @@ func GetInternalIp() string {
 			ip = v.IP
 		}
 
-		if ip != nil && (ip.IsLinkLocalUnicast() || ip.IsGlobalUnicast()) {
+		if ip.IsLoopback() || ip.IsLinkLocalUnicast() {
 			continue
 		}
 
