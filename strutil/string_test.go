@@ -863,6 +863,13 @@ func TestRemoveWhiteSpace(t *testing.T) {
 	assert.Equal("", RemoveWhiteSpace("", true))
 	assert.Equal("helloworld", RemoveWhiteSpace(str, true))
 	assert.Equal("hello world", RemoveWhiteSpace(str, false))
+
+	if got := RemoveWhiteSpace("Weight:  \u00a025\u00a0kg", false); got != "Weight: 25\u00a0kg" {
+		t.Errorf("mixed spaces: got %q, want %q", got, "Weight: 25\u00a0kg")
+	}
+	if got := RemoveWhiteSpace("one\u0085\ntwo\u2028\u2029three", false); got != "one two three" {
+		t.Errorf("line separators: got %q, want %q", got, "one two three")
+	}
 }
 
 func TestSubInBetween(t *testing.T) {

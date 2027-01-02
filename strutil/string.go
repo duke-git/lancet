@@ -621,8 +621,8 @@ func ContainsAny(str string, substrs []string) bool {
 }
 
 var (
-	whitespaceRegexMatcher     *regexp.Regexp = regexp.MustCompile(`\s`)
-	mutiWhitespaceRegexMatcher *regexp.Regexp = regexp.MustCompile(`[[:space:]]{2,}|[\s\p{Zs}]{2,}`)
+	// Match a full Unicode whitespace run before normalizing a single \s.
+	whitespaceRegexMatcher     *regexp.Regexp = regexp.MustCompile(`[[:space:]\x85\p{Z}]{2,}|\s`)
 	templatePlaceholderMatcher *regexp.Regexp = regexp.MustCompile(`\{(\w+)\}`)
 )
 
@@ -633,7 +633,6 @@ func RemoveWhiteSpace(str string, repalceAll bool) string {
 	if repalceAll && str != "" {
 		return strings.Join(strings.Fields(str), "")
 	} else if str != "" {
-		str = mutiWhitespaceRegexMatcher.ReplaceAllString(str, " ")
 		str = whitespaceRegexMatcher.ReplaceAllString(str, " ")
 	}
 
