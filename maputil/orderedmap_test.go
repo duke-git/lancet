@@ -325,3 +325,28 @@ func TestOrderedMap_UnmarshalJSON_ReplaceContents(t *testing.T) {
 	assert.Equal([]string{"c", "b"}, om.Keys())
 	assert.Equal([]int{3, 4}, om.Values())
 }
+
+func TestOrderedMap_UnmarshalJSON_KeyRange(t *testing.T) {
+	type id uint8
+	var ids OrderedMap[id, string]
+	if err := json.Unmarshal([]byte(`{"0":"first","255":"last"}`), &ids); err != nil {
+		t.Fatal(err)
+	}
+	assert := internal.NewAssert(t, "TestOrderedMap_UnmarshalJSON_KeyRange")
+	assert.Equal([]id{0, 255}, ids.Keys())
+	assert.Equal([]string{"first", "last"}, ids.Values())
+
+	if err := json.Unmarshal([]byte(`{"0":"first","256":"overflow"}`), &ids); err == nil {
+		t.Error("expected an error instead of wrapping 256 to key 0")
+	}
+
+	var signed OrderedMap[int8, int]
+	if err := json.Unmarshal([]byte(`{"-129":1}`), &signed); err == nil {
+		t.Error("expected an error for a key below the int8 minimum")
+	}
+
+	var floats OrderedMap[float32, int]
+	if err := json.Unmarshal([]byte(`{"1e39":1}`), &floats); err == nil {
+		t.Error("expected an error for a key outside the float32 range")
+	}
+}
