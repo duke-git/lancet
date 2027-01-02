@@ -487,12 +487,12 @@ func main() {
 
 ### <span id="ReadFileByLine">ReadFileByLine</span>
 
-<p>Read file line by line, and return slice of lines</p>
+<p>Read file line by line, and return slice of lines. A line longer than maxLineSize bytes, counting its line break, returns an error. maxLineSize is optional, its default is 64KB.</p>
 
 <b>Signature:</b>
 
 ```go
-func ReadFileByLine(path string)([]string, error)
+func ReadFileByLine(path string, maxLineSize ...int)([]string, error)
 ```
 
 <b>Example:<span style="float:right;display:inline-block;">[Run](https://go.dev/play/p/svJP_7ZrBrD)</span></b>
@@ -515,6 +515,10 @@ func main() {
     f.WriteString("hello\nworld")
 
     contents, _ := fileutil.ReadFileByLine(path)
+    fmt.Println(contents) //[]string{"hello", "world"}
+
+    // allow lines up to 1MB
+    contents, _ = fileutil.ReadFileByLine(path, 1024*1024)
     fmt.Println(contents) //[]string{"hello", "world"}
 }
 ```

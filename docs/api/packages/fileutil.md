@@ -487,12 +487,12 @@ func main() {
 
 ### <span id="ReadFileByLine">ReadFileByLine</span>
 
-<p>按行读取文件内容，返回字符串切片包含每一行</p>
+<p>按行读取文件内容，返回字符串切片包含每一行。单行（含换行符）超过maxLineSize字节时返回错误。maxLineSize为可选参数，默认为64KB。</p>
 
 <b>函数签名:</b>
 
 ```go
-func ReadFileByLine(path string)([]string, error)
+func ReadFileByLine(path string, maxLineSize ...int)([]string, error)
 ```
 
 <b>示例:<span style="float:right;display:inline-block;">[运行](https://go.dev/play/p/svJP_7ZrBrD)</span></b>
@@ -515,6 +515,10 @@ func main() {
     f.WriteString("hello\nworld")
 
     contents, _ := fileutil.ReadFileByLine(path)
+    fmt.Println(contents) //[]string{"hello", "world"}
+
+    // 允许单行最大为1MB
+    contents, _ = fileutil.ReadFileByLine(path, 1024*1024)
     fmt.Println(contents) //[]string{"hello", "world"}
 }
 ```
