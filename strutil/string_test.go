@@ -631,6 +631,8 @@ func TestIsBlank(t *testing.T) {
 		{"\t\v\f\n", true},
 		{"\t\v\f\nabc", false},
 		{"abc", false},
+		{"\u00a0\u3000", true},
+		{" \xff", false},
 		{" 中文", false},
 	}
 
@@ -1297,5 +1299,26 @@ func TestExtractContentEmptyDelimiters(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			t.Fatalf("%s: ExtractContent did not return", tt.name)
 		}
+	}
+}
+
+func BenchmarkIsBlank(b *testing.B) {
+	for _, tc := range []struct {
+		name  string
+		input string
+		want  bool
+	}{
+		{"name", "Ada Lovelace", false},
+		{"padded", "    world    ", false},
+		{"unicode", " 中文", false},
+		{"whitespace", "\t\v\f\n", true},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			for i := 0; i < b.N; i++ {
+				if IsBlank(tc.input) != tc.want {
+					b.Fatal("unexpected result")
+				}
+			}
+		})
 	}
 }
