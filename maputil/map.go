@@ -357,7 +357,7 @@ func setStructField(structObj any, fieldName string, fieldValue any) error {
 
 	if fieldVal.Type() != val.Type() {
 
-		if val.CanConvert(fieldVal.Type()) {
+		if canConvert(val, fieldVal.Type()) {
 			fieldVal.Set(val.Convert(fieldVal.Type()))
 			return nil
 		}
@@ -573,11 +573,25 @@ func MapTo(src any, dst any) error {
 	return fmt.Errorf("no implemented:%s", srcRef.Type())
 }
 
+// canConvert reports whether v can be converted to typ without changing its meaning.
+// Go converts an integer to a string as a code point: 65 becomes "A".
+func canConvert(v reflect.Value, typ reflect.Type) bool {
+	if typ.Kind() == reflect.String {
+		switch v.Kind() {
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+			reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+			return false
+		}
+	}
+
+	return v.CanConvert(typ)
+}
+
 func convertNormal(src reflect.Value, dst reflect.Value) error {
 	if dst.CanSet() {
 		if src.Type() == dst.Type() {
 			dst.Set(src)
-		} else if src.CanConvert(dst.Type()) {
+		} else if canConvert(src, dst.Type()) {
 			dst.Set(src.Convert(dst.Type()))
 		} else {
 			return fmt.Errorf("can not convert:%s:%s", src.Type().String(), dst.Type().String())
@@ -668,7 +682,7 @@ func convertMap(src reflect.Value, dst reflect.Value) error {
 				if v.CanSet() {
 					if v.Type() == srcValue.Type() {
 						v.Set(srcValue)
-					} else if srcValue.CanConvert(v.Type()) {
+					} else if canConvert(srcValue, v.Type()) {
 						v.Set(srcValue.Convert(v.Type()))
 					} else if f, ok := mapHandlers[srcValue.Kind()]; ok && f != nil {
 						err := f(srcValue, v)
