@@ -115,7 +115,7 @@ func BinaryBytes(size float64, precision ...int) string {
 func calculateByteSize(size float64, base float64, byteUnits []string) (float64, string) {
 	i := 0
 	unitsLimit := len(byteUnits) - 1
-	for size >= base && i < unitsLimit {
+	for math.Abs(size) >= base && i < unitsLimit {
 		size = size / base
 		i++
 	}
@@ -131,7 +131,7 @@ func calculateRoundedByteSize(size float64, base float64, byteUnits []string, pr
 	for byteUnits[i] != unit {
 		i++
 	}
-	if precision >= 0 && i < len(byteUnits)-1 && mathutil.RoundToFloat(size, precision) >= base {
+	if precision >= 0 && i < len(byteUnits)-1 && math.Abs(mathutil.RoundToFloat(size, precision)) >= base {
 		return size / base, byteUnits[i+1]
 	}
 	return size, unit
