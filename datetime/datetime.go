@@ -506,7 +506,15 @@ func DaysBetween(start, end time.Time) int {
 	wallStart := time.Date(start.Year(), start.Month(), start.Day(), start.Hour(), start.Minute(), start.Second(), start.Nanosecond(), time.UTC)
 	wallEnd := time.Date(end.Year(), end.Month(), end.Day(), end.Hour(), end.Minute(), end.Second(), end.Nanosecond(), time.UTC)
 
-	return int(wallEnd.Sub(wallStart).Hours() / 24)
+	// Sub saturates at about 292 years and floating-point hours can round
+	// a partial day up. Truncate to whole seconds before counting days.
+	seconds := wallEnd.Unix() - wallStart.Unix()
+	if seconds > 0 && wallEnd.Nanosecond() < wallStart.Nanosecond() {
+		seconds--
+	} else if seconds < 0 && wallEnd.Nanosecond() > wallStart.Nanosecond() {
+		seconds++
+	}
+	return int(seconds / (24 * 60 * 60))
 }
 
 // GenerateDatetimesBetween returns a slice of strings between two times.

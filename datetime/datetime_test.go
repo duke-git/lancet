@@ -898,6 +898,26 @@ func TestDaysBetween(t *testing.T) {
 	}
 }
 
+func TestDaysBetweenWholeDays(t *testing.T) {
+	t.Parallel()
+
+	start := time.Date(2000, time.January, 1, 0, 0, 0, 1, time.UTC)
+	for _, tt := range []struct {
+		end  time.Time
+		want int
+	}{
+		{start.AddDate(0, 0, 365).Add(-time.Nanosecond), 364},
+		{start.AddDate(400, 0, 0), 146097},
+	} {
+		if got := DaysBetween(start, tt.end); got != tt.want {
+			t.Errorf("DaysBetween(%v, %v) = %d, want %d", start, tt.end, got, tt.want)
+		}
+		if got := DaysBetween(tt.end, start); got != -tt.want {
+			t.Errorf("DaysBetween(%v, %v) = %d, want %d", tt.end, start, got, -tt.want)
+		}
+	}
+}
+
 func TestGenerateDatetimesBetween(t *testing.T) {
 	t.Parallel()
 
