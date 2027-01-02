@@ -484,6 +484,7 @@ func SortByKey[K constraints.Ordered, V any](m map[K]V, less func(a, b K) bool) 
 
 var mapHandlers = map[reflect.Kind]func(reflect.Value, reflect.Value) error{
 	reflect.String:     convertNormal,
+	reflect.Bool:       convertNormal,
 	reflect.Int:        convertNormal,
 	reflect.Int16:      convertNormal,
 	reflect.Int32:      convertNormal,
