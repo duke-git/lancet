@@ -145,8 +145,23 @@ func ToString(value any) string {
 		return val
 	case []byte:
 		return string(val)
+	}
+
+	// Named types such as `type Color string` or `type Price float64` don't
+	// match the cases above, so convert them by their underlying kind.
+	switch rv.Kind() {
+	case reflect.String:
+		return rv.String()
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return strconv.FormatInt(rv.Int(), 10)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return strconv.FormatUint(rv.Uint(), 10)
+	case reflect.Float32:
+		return strconv.FormatFloat(rv.Float(), 'f', -1, 32)
+	case reflect.Float64:
+		return strconv.FormatFloat(rv.Float(), 'f', -1, 64)
 	default:
-		b, err := json.Marshal(val)
+		b, err := json.Marshal(value)
 		if err != nil {
 			return ""
 		}
