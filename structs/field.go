@@ -3,7 +3,9 @@ package structs
 import (
 	"encoding"
 	"encoding/json"
+	"fmt"
 	"reflect"
+	"strconv"
 
 	"github.com/duke-git/lancet/v2/pointer"
 )
@@ -101,6 +103,21 @@ var (
 
 // isMarshalerType reports whether a struct type, or a pointer to it,
 // implements json.Marshaler or encoding.TextMarshaler.
+// mapKeyString returns the key as a string. key.String() is only the value of
+// the key if it is a string, for other kinds it is a text like "<int Value>".
+func mapKeyString(key reflect.Value) string {
+	switch key.Kind() {
+	case reflect.String:
+		return key.String()
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return strconv.FormatInt(key.Int(), 10)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return strconv.FormatUint(key.Uint(), 10)
+	default:
+		return fmt.Sprintf("%v", key.Interface())
+	}
+}
+
 func isMarshalerType(t reflect.Type) bool {
 	return t.Implements(jsonMarshalerType) ||
 		t.Implements(textMarshalerType) ||
@@ -140,7 +157,7 @@ func (f *Field) mapValue(value any) any {
 			// iterate the map
 			m := make(map[string]any, v.Len())
 			for _, key := range v.MapKeys() {
-				m[key.String()] = f.mapValue(v.MapIndex(key).Interface())
+				m[mapKeyString(key)] = f.mapValue(v.MapIndex(key).Interface())
 			}
 			ret = m
 		default:
