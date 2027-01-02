@@ -76,7 +76,16 @@ func RandInt(min, max int) int {
 		return rand.Int()
 	}
 
-	return rand.Intn(max-min) + min
+	if size := max - min; size > 0 {
+		return rand.Intn(size) + min
+	}
+
+	// max-min overflows, so the range covers at least half of all ints
+	for {
+		if n := int(rand.Uint64()); n >= min && n < max {
+			return n
+		}
+	}
 }
 
 // RandIntSlice generates a slice of random integers.
