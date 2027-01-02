@@ -6,8 +6,8 @@ package enum
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
-	"reflect"
 	"sort"
 	"sync"
 )
@@ -92,65 +92,26 @@ func (it *Item[T]) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON implements the json.Unmarshaler interface.
 // Play: https://go.dev/play/p/zIZEdAnneB5
 func (it *Item[T]) UnmarshalJSON(data []byte) error {
-	type alias struct {
-		Value any    `json:"value"`
-		Name  string `json:"name"`
+	var temp struct {
+		Value json.RawMessage `json:"value"`
+		Name  string          `json:"name"`
 	}
-	var temp alias
 	if err := json.Unmarshal(data, &temp); err != nil {
 		return err
 	}
 
-	var v T
-	rv := reflect.TypeOf(v)
-	switch rv.Kind() {
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		val, ok := temp.Value.(float64)
-		if !ok {
-			return fmt.Errorf("invalid type for value, want int family")
-		}
-		converted := reflect.ValueOf(int64(val)).Convert(rv)
-		it.value = converted.Interface().(T)
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		val, ok := temp.Value.(float64)
-		if !ok {
-			return fmt.Errorf("invalid type for value, want uint family")
-		}
-		converted := reflect.ValueOf(uint64(val)).Convert(rv)
-		it.value = converted.Interface().(T)
-	case reflect.Float32, reflect.Float64:
-		val, ok := temp.Value.(float64)
-		if !ok {
-			return fmt.Errorf("invalid type for value, want float family")
-		}
-		converted := reflect.ValueOf(val).Convert(rv)
-		it.value = converted.Interface().(T)
-	case reflect.String:
-		val, ok := temp.Value.(string)
-		if !ok {
-			return fmt.Errorf("invalid type for value, want string")
-		}
-		it.value = any(val).(T)
-	case reflect.Bool:
-		val, ok := temp.Value.(bool)
-		if !ok {
-			return fmt.Errorf("invalid type for value, want bool")
-		}
-		it.value = any(val).(T)
-	default:
-		val, ok := temp.Value.(float64)
-		if ok {
-			converted := reflect.ValueOf(int64(val)).Convert(rv)
-			it.value = converted.Interface().(T)
-		} else {
-			val2, ok2 := temp.Value.(T)
-			if !ok2 {
-				return fmt.Errorf("invalid type for value")
-			}
-			it.value = val2
-		}
+	if len(temp.Value) == 0 || string(temp.Value) == "null" {
+		return errors.New("enum item value is missing")
 	}
+
+	var value T
+	if err := json.Unmarshal(temp.Value, &value); err != nil {
+		return fmt.Errorf("invalid enum item value: %w", err)
+	}
+
+	it.value = value
 	it.name = temp.Name
+
 	return nil
 }
 
