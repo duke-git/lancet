@@ -636,6 +636,24 @@ func TestBeginOfWeek(t *testing.T) {
 	assert.Equal(expected, actual)
 }
 
+func TestBeginOfWeek_SkippedMidnight(t *testing.T) {
+	t.Parallel()
+
+	assert := internal.NewAssert(t, "TestBeginOfWeek_SkippedMidnight")
+
+	loc, err := time.LoadLocation("America/Santiago")
+	assert.IsNil(err)
+
+	// Sunday 7 September 2025 starts at 01:00 in Santiago.
+	expected := time.Date(2025, 9, 7, 1, 0, 0, 0, loc)
+	assert.Equal(expected, BeginOfWeek(time.Date(2025, 9, 10, 12, 0, 0, 0, loc), time.Sunday))
+	assert.Equal(expected, BeginOfWeek(time.Date(2025, 9, 7, 1, 30, 0, 0, loc), time.Sunday))
+
+	// The skipped midnight doesn't move the start of the week before it.
+	expected = time.Date(2025, 8, 31, 0, 0, 0, 0, loc)
+	assert.Equal(expected, BeginOfWeek(time.Date(2025, 9, 6, 12, 0, 0, 0, loc), time.Sunday))
+}
+
 func TestEndOfWeek(t *testing.T) {
 	t.Parallel()
 
