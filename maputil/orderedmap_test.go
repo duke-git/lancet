@@ -3,6 +3,7 @@ package maputil
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/duke-git/lancet/v2/internal"
 )
@@ -195,6 +196,53 @@ func TestOrderedMap_ReverseIter(t *testing.T) {
 	}
 
 	assert.Equal(expected, items)
+}
+
+func TestOrderedMap_IterDoesNotHoldLock(t *testing.T) {
+	assert := internal.NewAssert(t, "TestOrderedMap_IterDoesNotHoldLock")
+
+	type item = struct {
+		Key   string
+		Value int
+	}
+
+	iters := []func(om *OrderedMap[string, int]) <-chan item{
+		(*OrderedMap[string, int]).Iter,
+		(*OrderedMap[string, int]).ReverseIter,
+	}
+
+	for _, iter := range iters {
+		om := NewOrderedMap[string, int]()
+		om.Set("a", 1)
+		om.Set("b", 2)
+		om.Set("c", 3)
+
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+
+			// stop early, then write
+			for range iter(om) {
+				break
+			}
+			om.Set("d", 4)
+
+			// write while iterating
+			for item := range iter(om) {
+				if item.Value%2 == 0 {
+					om.Delete(item.Key)
+				}
+			}
+		}()
+
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the map is still locked by the iterator")
+		}
+
+		assert.Equal([]string{"a", "c"}, om.Keys())
+	}
 }
 
 func TestOrderedMap_SortByKey(t *testing.T) {
