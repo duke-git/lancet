@@ -88,6 +88,31 @@ func TestEventBus_Subscribe_withPriority(t *testing.T) {
 	assert.Equal([]int{2, 1}, receivedData)
 }
 
+func TestEventBus_Subscribe_withEqualPriority(t *testing.T) {
+	t.Parallel()
+	assert := internal.NewAssert(t, "TestEventBus_Subscribe_withEqualPriority")
+
+	eb := NewEventBus[int]()
+
+	var receivedData []int
+	subscribe := func(id, priority int) {
+		eb.Subscribe("event1", func(eventData int) {
+			receivedData = append(receivedData, id)
+		}, false, priority, nil)
+	}
+
+	expected := []int{20}
+	for i := 0; i < 20; i++ {
+		subscribe(i, 0)
+		expected = append(expected, i)
+	}
+	subscribe(20, 1)
+
+	eb.Publish(Event[int]{Topic: "event1", Payload: 1})
+
+	assert.Equal(expected, receivedData)
+}
+
 func TestEventBus_Subscribe_async(t *testing.T) {
 	t.Parallel()
 	assert := internal.NewAssert(t, "TestEventBus_Subscribe_async")
