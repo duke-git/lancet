@@ -119,11 +119,20 @@ func (c *Channel[T]) FanIn(ctx context.Context, channels ...<-chan T) <-chan T {
 		for _, c := range channels {
 			go func(c <-chan T) {
 				defer wg.Done()
-				for v := range c {
+				for {
 					select {
 					case <-ctx.Done():
 						return
-					case out <- v:
+					case v, ok := <-c:
+						if !ok {
+							return
+						}
+
+						select {
+						case <-ctx.Done():
+							return
+						case out <- v:
+						}
 					}
 				}
 			}(c)
