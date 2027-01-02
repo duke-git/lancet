@@ -546,8 +546,13 @@ func MapTo(src any, dst any) error {
 
 	dstElem := dstRef.Type().Elem()
 	if dstElem.Kind() == reflect.Struct {
-		srcMap := src.(map[string]interface{})
-		return MapToStruct(srcMap, dst)
+		if srcMap, ok := src.(map[string]interface{}); ok {
+			return MapToStruct(srcMap, dst)
+		}
+	}
+
+	if dstRef.IsNil() {
+		return fmt.Errorf("dst is nil")
 	}
 
 	dstRef = reflect.Indirect(dstRef)
@@ -555,6 +560,10 @@ func MapTo(src any, dst any) error {
 	srcRef := reflect.ValueOf(src)
 	if srcRef.Kind() == reflect.Ptr || srcRef.Kind() == reflect.Interface {
 		srcRef = srcRef.Elem()
+	}
+
+	if !srcRef.IsValid() {
+		return fmt.Errorf("src is nil")
 	}
 
 	if f, ok := mapHandlers[srcRef.Kind()]; ok {
