@@ -6,6 +6,7 @@ package slice
 import (
 	"runtime"
 	"sync"
+	"sync/atomic"
 )
 
 // ForEachConcurrent applies the iteratee function to each item in the slice concurrently.
@@ -49,30 +50,37 @@ func ForEachConcurrent[T any](slice []T, iteratee func(index int, item T), numTh
 	wg.Wait()
 }
 
-// MapConcurrent applies the iteratee function to each item in the slice concurrently.
+// MapConcurrent applies the iteratee concurrently and returns results in input order.
+// Non-positive numThreads values use one worker.
 // Play: https://go.dev/play/p/H1ehfPkPen0
 func MapConcurrent[T any, U any](slice []T, iteratee func(index int, item T) U, numThreads int) []U {
 	result := make([]U, len(slice))
-	var wg sync.WaitGroup
-
-	workerChan := make(chan struct{}, numThreads)
-
-	for index, item := range slice {
-		wg.Add(1)
-
-		workerChan <- struct{}{}
-
-		go func(i int, v T) {
-			defer wg.Done()
-
-			result[i] = iteratee(i, v)
-
-			<-workerChan
-		}(index, item)
+	if len(slice) == 0 {
+		return result
+	}
+	if numThreads <= 0 {
+		numThreads = 1
+	} else if numThreads > len(slice) {
+		numThreads = len(slice)
 	}
 
+	// Let an idle worker take the next index even if an earlier item is slow.
+	var next uint64
+	var wg sync.WaitGroup
+	wg.Add(numThreads)
+	for worker := 0; worker < numThreads; worker++ {
+		go func() {
+			defer wg.Done()
+			for {
+				i := atomic.AddUint64(&next, 1) - 1
+				if i >= uint64(len(slice)) {
+					return
+				}
+				result[i] = iteratee(int(i), slice[i])
+			}
+		}()
+	}
 	wg.Wait()
-
 	return result
 }
 
@@ -127,36 +135,24 @@ func ReduceConcurrent[T any](slice []T, initial T, reducer func(index int, item 
 	return result
 }
 
-// FilterConcurrent applies the provided filter function `predicate` to each element of the input slice concurrently.
+// FilterConcurrent evaluates predicate concurrently and returns matches in input order.
+// Non-positive numThreads values use one worker.
 // Play: https://go.dev/play/p/t_pkwerIRVx
 func FilterConcurrent[T any](slice []T, predicate func(index int, item T) bool, numThreads int) []T {
-	result := make([]T, 0)
-	var wg sync.WaitGroup
-	var mu sync.Mutex
-
-
-	workerChan := make(chan struct{}, numThreads)
-
-	for index, item := range slice {
-		wg.Add(1)
-
-		workerChan <- struct{}{}
-
-		go func(i int, v T) {
-			defer wg.Done()
-
-			if predicate(i, v) {
-				mu.Lock()
-				result = append(result, v)
-				mu.Unlock()
-			}
-
-			<-workerChan
-		}(index, item)
+	// Keep the value the predicate saw, even if it changed slice[i].
+	matches := MapConcurrent(slice, func(i int, item T) *T {
+		if !predicate(i, item) {
+			return nil
+		}
+		match := item
+		return &match
+	}, numThreads)
+	result := make([]T, 0, len(matches)-Count(matches, nil))
+	for _, match := range matches {
+		if match != nil {
+			result = append(result, *match)
+		}
 	}
-
-	wg.Wait()
-
 	return result
 }
 
