@@ -65,36 +65,28 @@ func (q *ArrayQueue[T]) Back() T {
 
 // EnQueue put element into queue
 func (q *ArrayQueue[T]) Enqueue(item T) bool {
-	if q.tail < q.capacity {
-		q.data = append(q.data, item)
-		// q.tail++
-		q.data[q.tail] = item
-	} else {
-		//upgrade
+	if q.tail == q.capacity {
 		if q.head > 0 {
-			for i := 0; i < q.tail-q.head; i++ {
-				q.data[i] = q.data[i+q.head]
-			}
-			q.tail -= q.head
+			q.tail = copy(q.data, q.data[q.head:q.tail])
 			q.head = 0
 		} else {
-			if q.capacity < 65536 {
+			const growth = 1 << 16
+			if q.capacity < growth {
 				if q.capacity == 0 {
 					q.capacity = 1
 				}
 				q.capacity *= 2
 			} else {
-				q.capacity += 2 ^ 16
+				q.capacity += growth
 			}
 
-			tmp := make([]T, q.capacity, q.capacity)
+			tmp := make([]T, q.tail, q.capacity)
 			copy(tmp, q.data)
 			q.data = tmp
 		}
-
-		q.data[q.tail] = item
 	}
 
+	q.data = append(q.data[:q.tail], item)
 	q.tail++
 	q.size++
 
