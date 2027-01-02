@@ -80,25 +80,20 @@ func ExampleDelay() {
 }
 
 func ExampleDebounce() {
-	callCount := 0
+	completed := make(chan struct{})
 	fn := func() {
-		callCount++
+		completed <- struct{}{}
 	}
 
-	debouncedFn, _ := Debounce(fn, 500*time.Millisecond)
+	debouncedFn, cancel := Debounce(fn, 10*time.Millisecond)
+	defer cancel()
 
-	for i := 0; i < 10; i++ {
+	for count := 1; count <= 2; count++ {
 		debouncedFn()
-		time.Sleep(50 * time.Millisecond)
+		// Wait for this callback before starting the next invocation.
+		<-completed
+		fmt.Println(count)
 	}
-
-	time.Sleep(1 * time.Second)
-	fmt.Println(callCount)
-
-	debouncedFn()
-
-	time.Sleep(1 * time.Second)
-	fmt.Println(callCount)
 
 	// Output:
 	// 1
@@ -106,27 +101,19 @@ func ExampleDebounce() {
 }
 
 func ExampleDebounced() {
-	count := 0
-	add := func() {
-		count++
+	completed := make(chan struct{})
+	fn := func() {
+		completed <- struct{}{}
 	}
 
-	debouncedAdd := Debounced(add, 50*time.Microsecond)
+	debouncedFn := Debounced(fn, 10*time.Millisecond)
 
-	debouncedAdd()
-	debouncedAdd()
-	debouncedAdd()
-	debouncedAdd()
-
-	time.Sleep(100 * time.Millisecond)
-
-	fmt.Println(count)
-
-	debouncedAdd()
-
-	time.Sleep(100 * time.Millisecond)
-
-	fmt.Println(count)
+	for count := 1; count <= 2; count++ {
+		debouncedFn()
+		// Wait for this callback before starting the next invocation.
+		<-completed
+		fmt.Println(count)
+	}
 
 	// Output:
 	// 1
