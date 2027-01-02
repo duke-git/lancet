@@ -1060,7 +1060,7 @@ func main() {
 
 ### <span id="ParallelChunkRead">ParallelChunkRead</span>
 
-<p>并行读取文件并将每个块的行发送到指定通道。</p>
+<p>并行读取文件并将完整的行发送到指定通道。即使读取失败，通道也会关闭。遍历通道后请检查返回的错误，确认是否已读完文件。</p>
 
 <b>函数签名:</b>
 
@@ -1083,19 +1083,17 @@ import (
 )
 
 func main() {
-    const mb = 1024 * 1024
-    const defaultChunkSizeMB = 100 // 默认值
-
-    numParsers := runtime.NumCPU()
-
-    linesCh := make(chan []string, numParsers)
+    linesCh := make(chan []string)
+    errCh := make(chan error, 1)
 
     // test1.csv file content:
     // Lili,22,female
     // Jim,21,male
     filePath := "./testdata/test1.csv"
 
-    go fileutil.ParallelChunkRead(filePath, linesCh, defaultChunkSizeMB, numParsers)
+    go func() {
+        errCh <- fileutil.ParallelChunkRead(filePath, linesCh, 0, 0)
+    }()
 
     var totalLines int
     for lines := range linesCh {
@@ -1106,6 +1104,10 @@ func main() {
         }
     }
 
+    if err := <-errCh; err != nil {
+        fmt.Println(err)
+        return
+    }
     fmt.Println(totalLines)
 
     // Output:

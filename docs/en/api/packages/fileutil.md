@@ -1058,7 +1058,7 @@ func main() {
 
 ### <span id="ParallelChunkRead">ParallelChunkRead</span>
 
-<p>Reads the file in parallel and send each chunk of lines to the specified channel.</p>
+<p>Reads the file in parallel and sends complete lines to the channel. The channel closes even on failure. Check the returned error after draining the channel to detect a partial read.</p>
 
 <b>Signature :</b>
 
@@ -1081,19 +1081,17 @@ import (
 )
 
 func main() {
-    const mb = 1024 * 1024
-    const defaultChunkSizeMB = 100 // 默认值
-
-    numParsers := runtime.NumCPU()
-
-    linesCh := make(chan []string, numParsers)
+    linesCh := make(chan []string)
+    errCh := make(chan error, 1)
 
     // test1.csv file content:
     // Lili,22,female
     // Jim,21,male
     filePath := "./testdata/test1.csv"
 
-    go fileutil.ParallelChunkRead(filePath, linesCh, defaultChunkSizeMB, numParsers)
+    go func() {
+        errCh <- fileutil.ParallelChunkRead(filePath, linesCh, 0, 0)
+    }()
 
     var totalLines int
     for lines := range linesCh {
@@ -1104,6 +1102,10 @@ func main() {
         }
     }
 
+    if err := <-errCh; err != nil {
+        fmt.Println(err)
+        return
+    }
     fmt.Println(totalLines)
 
     // Output:
