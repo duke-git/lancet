@@ -336,8 +336,10 @@ func (c *CopyOnWriteList[T]) Merge(other []T) {
 	defer lock.Unlock()
 
 	list := c.getList()
-	list = append(list, other...)
-	c.setList(list)
+	newList := make([]T, len(list)+len(other))
+	copy(newList, list)
+	copy(newList[len(list):], other)
+	c.setList(newList)
 }
 
 // ForEach performs the given action for each element of the Iterable until all elements have been processed
@@ -356,12 +358,14 @@ func (c *CopyOnWriteList[T]) Sort(compare func(o1 T, o2 T) bool) {
 	lock.Lock()
 	defer lock.Unlock()
 	list := c.getList()
+	newList := make([]T, len(list))
+	copy(newList, list)
 
-	sort.Slice(list, func(i, j int) bool {
-		return compare(list[i], list[j])
+	sort.Slice(newList, func(i, j int) bool {
+		return compare(newList[i], newList[j])
 	})
 
-	c.setList(list)
+	c.setList(newList)
 }
 
 func (c *CopyOnWriteList[T]) SubList(start int, end int) (newList []T) {
