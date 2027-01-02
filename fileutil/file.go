@@ -25,6 +25,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/transform"
@@ -527,7 +528,9 @@ func UnZip(zipFile string, destPath string) error {
 
 	for _, f := range zipReader.File {
 		decodeName := f.Name
-		if f.Flags == 0 {
+		// Some tools, such as the one built into macOS, write UTF-8 names without
+		// setting the UTF-8 flag. Only names that are not valid UTF-8 are GB18030.
+		if !utf8.ValidString(f.Name) {
 			i := bytes.NewReader([]byte(f.Name))
 			decoder := transform.NewReader(i, simplifiedchinese.GB18030.NewDecoder())
 			content, _ := io.ReadAll(decoder)

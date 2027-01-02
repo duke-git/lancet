@@ -345,6 +345,39 @@ func TestZipSkipsEmptyFolderRejectedByUnZip(t *testing.T) {
 	assert.Equal(true, IsExist(filepath.Join(unZipPath, "a.txt")))
 }
 
+func TestUnZipFileNameEncoding(t *testing.T) {
+	assert := internal.NewAssert(t, "TestUnZipFileNameEncoding")
+
+	tests := []struct {
+		name  string // as stored in the archive
+		flags uint16
+		want  string
+	}{
+		{"файл.txt", 0, "файл.txt"}, // UTF-8 without the UTF-8 flag
+		{"résumé.txt", 0x8, "résumé.txt"},
+		{"文件.txt", 0x800, "文件.txt"},
+		{"\xce\xc4\xbc\xfe.txt", 0, "文件.txt"}, // GBK
+		{"\xce\xc4\xbc\xfe.txt", 0x8, "文件.txt"},
+	}
+
+	for _, tt := range tests {
+		zipFile := filepath.Join(t.TempDir(), "names.zip")
+		file, err := os.Create(zipFile)
+		assert.IsNil(err)
+
+		// CreateRaw keeps the flags as they are.
+		archive := zip.NewWriter(file)
+		_, err = archive.CreateRaw(&zip.FileHeader{Name: tt.name, Flags: tt.flags})
+		assert.IsNil(err)
+		assert.IsNil(archive.Close())
+		assert.IsNil(file.Close())
+
+		unZipPath := t.TempDir()
+		assert.IsNil(UnZip(zipFile, unZipPath))
+		assert.Equal(true, IsExist(filepath.Join(unZipPath, tt.want)))
+	}
+}
+
 func TestZipAppendEntry(t *testing.T) {
 	assert := internal.NewAssert(t, "TestZipAppendEntry")
 
