@@ -463,7 +463,7 @@ func Flatten(slice any) any {
 	result := reflect.MakeSlice(reflect.SliceOf(elemType), 0, sv.Len())
 
 	for i := 0; i < sv.Len(); i++ {
-		item := sv.Index(i)
+		item := unwrapInterface(sv.Index(i))
 		if item.Kind() == reflect.Slice {
 			for j := 0; j < item.Len(); j++ {
 				result = reflect.Append(result, item.Index(j))
@@ -491,7 +491,7 @@ func FlattenDeep(slice any) any {
 
 func flattenRecursive(value reflect.Value, result reflect.Value) reflect.Value {
 	for i := 0; i < value.Len(); i++ {
-		item := value.Index(i)
+		item := unwrapInterface(value.Index(i))
 		kind := item.Kind()
 
 		if kind == reflect.Slice {
