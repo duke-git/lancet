@@ -26,7 +26,10 @@ func compareValue(operator string, left, right any) bool {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
 		reflect.Float32, reflect.Float64, reflect.Bool, reflect.String:
-		return compareBasicValue(operator, left, right)
+		if leftType != rightType {
+			return false
+		}
+		return compareBasicValue(operator, toBasicValue(left), toBasicValue(right))
 
 	case reflect.Struct, reflect.Slice, reflect.Map:
 		return compareRefValue(operator, left, right, leftType.Kind())
@@ -162,6 +165,38 @@ func objectsAreEqual(expected, actual interface{}) bool {
 }
 
 // compareBasic compare basic value: integer, float, string, bool
+var basicTypes = map[reflect.Kind]reflect.Type{
+	reflect.Int:     reflect.TypeOf(int(0)),
+	reflect.Int8:    reflect.TypeOf(int8(0)),
+	reflect.Int16:   reflect.TypeOf(int16(0)),
+	reflect.Int32:   reflect.TypeOf(int32(0)),
+	reflect.Int64:   reflect.TypeOf(int64(0)),
+	reflect.Uint:    reflect.TypeOf(uint(0)),
+	reflect.Uint8:   reflect.TypeOf(uint8(0)),
+	reflect.Uint16:  reflect.TypeOf(uint16(0)),
+	reflect.Uint32:  reflect.TypeOf(uint32(0)),
+	reflect.Uint64:  reflect.TypeOf(uint64(0)),
+	reflect.Float32: reflect.TypeOf(float32(0)),
+	reflect.Float64: reflect.TypeOf(float64(0)),
+	reflect.Bool:    reflect.TypeOf(false),
+	reflect.String:  reflect.TypeOf(""),
+}
+
+// toBasicValue converts a value of a named type, such as time.Duration, to the
+// basic type of its kind. json.Number is kept, it is compared as a number.
+func toBasicValue(value any) any {
+	if _, ok := value.(json.Number); ok {
+		return value
+	}
+
+	v := reflect.ValueOf(value)
+	if basicType, ok := basicTypes[v.Kind()]; ok && v.Type() != basicType {
+		return v.Convert(basicType).Interface()
+	}
+
+	return value
+}
+
 func compareBasicValue(operator string, leftValue, rightValue any) bool {
 	if leftValue == nil && rightValue == nil && operator == equal {
 		return true
