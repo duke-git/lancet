@@ -236,6 +236,7 @@ func (client *HttpClient) AsyncSendRequest(request *HttpRequest, respChan chan *
 		resp, err := client.SendRequest(request)
 		if err != nil {
 			errChan <- err
+			return
 		}
 		respChan <- resp
 	}()
