@@ -104,7 +104,7 @@ func Sm2Encrypt(pub *Sm2PublicKey, plaintext []byte) ([]byte, error) {
 				break
 			}
 		}
-		if allZero {
+		if allZero && kdfLen > 0 {
 			continue
 		}
 
