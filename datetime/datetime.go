@@ -309,12 +309,20 @@ func BeginOfWeek(t time.Time, beginFrom time.Weekday) time.Time {
 // EndOfWeek return end week time, default week end with Saturday.
 // Play: https://go.dev/play/p/mGSA162YgX9
 func EndOfWeek(t time.Time, endWith time.Weekday) time.Time {
-	y, m, d := t.AddDate(0, 0, int(endWith-t.Weekday())).Date()
-	var endWithWeek = time.Date(y, m, d, 23, 59, 59, int(time.Second-time.Nanosecond), t.Location())
-	if endWithWeek.Before(t) {
-		endWithWeek = endWithWeek.AddDate(0, 0, 7)
+	// The caller's time of day may not exist on the target weekday.
+	y, m, d := t.Date()
+	days := (int(endWith-t.Weekday()) + 7) % 7
+	end := time.Date(y, m, d+days, 23, 59, 59, int(time.Second-time.Nanosecond), t.Location())
+	// A rollback can repeat the end of the day. Pick the later occurrence.
+	if _, next := end.ZoneBounds(); !next.IsZero() {
+		_, before := end.Zone()
+		_, after := next.Zone()
+		later := end.Add(time.Duration(before-after) * time.Second)
+		if !later.Before(next) {
+			return later
+		}
 	}
-	return endWithWeek
+	return end
 }
 
 // BeginOfMonth return beginning of month.
