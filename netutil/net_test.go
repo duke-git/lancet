@@ -16,6 +16,9 @@ func TestGetInternalIp(t *testing.T) {
 	internalIp := GetInternalIp()
 	ip := net.ParseIP(internalIp)
 	assert.IsNotNil(ip)
+	assert.Equal(false, ip.IsLoopback())
+	assert.Equal(false, ip.IsLinkLocalUnicast())
+	assert.Equal(true, ip.To4() != nil)
 }
 
 func TestGetRequestPublicIp(t *testing.T) {
