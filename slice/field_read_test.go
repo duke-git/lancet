@@ -24,3 +24,31 @@ func TestUniqueByFieldPromotedField(t *testing.T) {
 		t.Error("expected an error for a nil embedded pointer")
 	}
 }
+
+func TestUniqueByFieldUnhashableInputs(t *testing.T) {
+	type key struct{ Part any }
+	for _, input := range []any{
+		struct{ ID []int }{[]int{1}},
+		struct{ ID map[string]int }{map[string]int{"a": 1}},
+		struct{ ID any }{[]int{1}},
+		struct{ ID key }{key{Part: []int{1}}},
+		struct{ ID [1]any }{[1]any{[]int{1}}},
+	} {
+		got, err := UniqueByField([]any{input}, "ID")
+		if err == nil || got != nil {
+			t.Errorf("expected an error and nil result for %T, got %v, %v", input, got, err)
+		}
+	}
+}
+
+func TestUniqueByFieldComparableInterfaceValues(t *testing.T) {
+	type entry struct {
+		ID   any
+		Name string
+	}
+	input := []entry{{nil, "first"}, {nil, "duplicate"}, {struct{ Part any }{42}, "second"}, {struct{ Part any }{42}, "duplicate"}}
+	got, err := UniqueByField(input, "ID")
+	if err != nil || len(got) != 2 || got[0] != input[0] || got[1] != input[2] {
+		t.Fatalf("expected first occurrence for each key, got %v, %v", got, err)
+	}
+}

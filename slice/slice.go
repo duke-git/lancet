@@ -923,6 +923,7 @@ func UniqueByComparator[T comparable](slice []T, comparator func(item T, other T
 }
 
 // UniqueByField remove duplicate elements in struct slice by struct field.
+// Returns an error if the field value cannot be used as a map key.
 // Play: https://go.dev/play/p/6cifcZSPIGu
 func UniqueByField[T any](slice []T, field string) ([]T, error) {
 	seen := map[any]struct{}{}
@@ -933,6 +934,9 @@ func UniqueByField[T any](slice []T, field string) ([]T, error) {
 		if err != nil {
 			return nil, fmt.Errorf("get field %s failed: %v", field, err)
 		}
+		if !isComparableValue(reflect.ValueOf(val)) {
+			return nil, fmt.Errorf("field %s is not comparable", field)
+		}
 		if _, ok := seen[val]; !ok {
 			seen[val] = struct{}{}
 			result = append(result, item)
@@ -940,6 +944,34 @@ func UniqueByField[T any](slice []T, field string) ([]T, error) {
 	}
 
 	return result, nil
+}
+
+// isComparableValue also checks dynamic interface values nested in arrays and
+// structs; Type.Comparable alone cannot detect an unhashable value there.
+func isComparableValue(v reflect.Value) bool {
+	if !v.IsValid() {
+		return true // A nil interface is a valid map key.
+	}
+	if !v.Type().Comparable() {
+		return false
+	}
+	switch v.Kind() {
+	case reflect.Interface:
+		return isComparableValue(v.Elem())
+	case reflect.Array:
+		for i := 0; i < v.Len(); i++ {
+			if !isComparableValue(v.Index(i)) {
+				return false
+			}
+		}
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			if !isComparableValue(v.Field(i)) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func getField[T any](item T, field string) (interface{}, error) {
