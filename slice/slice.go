@@ -1181,14 +1181,14 @@ func IsSortedByKey[T any, K constraints.Ordered](slice []T, iteratee func(item T
 	return isAscending(slice) || isDescending(slice)
 }
 
-// Sort sorts a slice of any ordered type(number or string), use quick sort algrithm.
+// Sort sorts a slice of any ordered type(number or string).
 // default sort order is ascending (asc), if want descending order, set param `sortOrder` to `desc`.
 // Play: https://go.dev/play/p/V9AVjzf_4Fk
 func Sort[T constraints.Ordered](slice []T, sortOrder ...string) {
 	if len(sortOrder) > 0 && sortOrder[0] == "desc" {
-		quickSort(slice, 0, len(slice)-1, "desc")
+		sort.Slice(slice, func(i, j int) bool { return slice[i] > slice[j] })
 	} else {
-		quickSort(slice, 0, len(slice)-1, "asc")
+		sort.Slice(slice, func(i, j int) bool { return slice[i] < slice[j] })
 	}
 }
 
@@ -1196,7 +1196,7 @@ func Sort[T constraints.Ordered](slice []T, sortOrder ...string) {
 // This sort is not guaranteed to be stable.
 // Play: https://go.dev/play/p/DAhLQSZEumm
 func SortBy[T any](slice []T, less func(a, b T) bool) {
-	quickSortBy(slice, 0, len(slice)-1, less)
+	sort.Slice(slice, func(i, j int) bool { return less(slice[i], slice[j]) })
 }
 
 // SortByField return sorted slice by field
