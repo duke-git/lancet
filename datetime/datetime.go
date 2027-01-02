@@ -330,13 +330,20 @@ func EndOfWeek(t time.Time, endWith time.Weekday) time.Time {
 // Play: https://go.dev/play/p/bWXVFsmmzwL
 func BeginOfMonth(t time.Time) time.Time {
 	y, m, _ := t.Date()
-	return time.Date(y, m, 1, 0, 0, 0, 0, t.Location())
+	return monthStart(y, m, t.Location())
+}
+
+func monthStart(year int, month time.Month, loc *time.Location) time.Time {
+	// Anchor on the first at noon so a skipped midnight cannot move us
+	// into the previous month. BeginOfDay resolves the first local instant.
+	return BeginOfDay(time.Date(year, month, 1, 12, 0, 0, 0, loc))
 }
 
 // EndOfMonth return end of month.
 // Play: https://go.dev/play/p/_GWh10B3Nqi
 func EndOfMonth(t time.Time) time.Time {
-	return BeginOfMonth(t).AddDate(0, 1, 0).Add(-time.Nanosecond)
+	y, m, _ := t.Date()
+	return monthStart(y, m+1, t.Location()).Add(-time.Nanosecond)
 }
 
 // BeginOfYear return the date time at the begin of year.
