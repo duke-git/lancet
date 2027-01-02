@@ -388,10 +388,17 @@ func zipFile(filePath string, destPath string) error {
 	}
 	defer zipFile.Close()
 
-	archive := zip.NewWriter(zipFile)
-	defer archive.Close()
+	return writeZipFile(zipFile, filePath)
+}
 
-	return addFileToArchive1(filePath, archive)
+func writeZipFile(dst io.Writer, filePath string) error {
+	archive := zip.NewWriter(dst)
+	err := addFileToArchive1(filePath, archive)
+	closeErr := archive.Close()
+	if err != nil {
+		return err
+	}
+	return closeErr
 }
 
 func zipFolder(folderPath string, destPath string) error {
